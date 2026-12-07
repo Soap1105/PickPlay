@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>PickPlay 최종 발표 자료</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --card-bg: #1E293B;
+      --border: rgba(255, 255, 255, 0.1);
+      --border2: rgba(255, 255, 255, 0.16);
+      --text: #F8FAFC;
+      --text2: #94A3B8;
+      --text3: #64748B;
+      --a1: #FF6B4A; /* 시그니처 오렌지 */
+      --a2: #38BDF8; /* 스카이 블루 */
+      --a3: #EF4444; /* 폭탄 레드 */
+      --a4: #8B5CF6; /* 라이어 퍼플 */
+      --a5: #EC4899; /* 빙고 핑크 */
+      --a6: #10B981; /* 민트 그린 */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    #slide-stage {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 40px 60px 70px 60px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    /* 헤더 공통 */
+    .slide-header {
+      margin-bottom: 24px;
+    }
+    .sh-tag {
+      display: inline-block;
+      padding: 4px 12px;
+      background: rgba(255, 107, 74, 0.15);
+      border: 1px solid rgba(255, 107, 74, 0.35);
+      color: var(--a1);
+      font-size: 0.85rem;
+      font-weight: 700;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .sh-title {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+    .sh-sub {
+      font-size: 1.05rem;
+      color: var(--text2);
+      margin-top: 4px;
+    }
+
+    /* 2단 분할 레이아웃 */
+    .split-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      min-height: 0;
+      align-items: center;
+    }
+
+    .media-card {
+      background: #090D16;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+      height: 100%;
+      max-height: 520px;
+    }
+    .media-card-img-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #050811;
+      overflow: hidden;
+      padding: 12px;
+    }
+    .media-card img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+    .media-card-cap {
+      background: #111827;
+      padding: 12px 18px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #E2E8F0;
+      text-align: center;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      justify-content: center;
+    }
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .info-card::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--card-accent, var(--a1));
+    }
+    .info-card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #fff;
+    }
+    .info-card-desc {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: var(--text2);
+    }
+
+    /* 하단 컨트롤러 */
+    #nav-bar {
+      height: 54px;
+      background: #090D16;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 100;
+    }
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .dots-row {
+      display: flex;
+      gap: 8px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .dot.active {
+      width: 24px;
+      background: var(--a1);
+    }
+    #counter {
+      font-size: 0.85rem;
+      color: var(--text3);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="slide-stage">
+
+    <!-- 슬라이드 1: 표지 -->
+    <div class="slide active" id="sl-1" style="justify-content: center; align-items: center; text-align: center;">
+      <div style="display:inline-block; padding: 6px 18px; background: rgba(255,107,74,0.15); border: 1px solid var(--a1); color: var(--a1); border-radius: 99px; font-weight: 800; font-size: 1rem; margin-bottom: 20px;">
+        2026 안산대학교 캡스톤 디자인 최종 발표
+      </div>
+      <h1 style="font-size: 4.2rem; font-weight: 900; letter-spacing: -1px; margin-bottom: 12px; background: linear-gradient(135deg, #FF6B4A, #F43F5E); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        PickPlay
+      </h1>
+      <p style="font-size: 1.6rem; font-weight: 700; color: #E2E8F0; margin-bottom: 24px;">
+        설치 없는 실시간 웹 멀티플레이 파티 게임 플랫폼
+      </p>
+      <div style="font-size: 1.05rem; color: var(--text2); line-height: 1.8;">
+        <strong>팀명:</strong> PickPlay 팀 &nbsp;|&nbsp; <strong>발표자:</strong> 최다원<br>
+        <strong>기술 스택:</strong> Vanilla JS · Node.js · Socket.IO · Gemini 2.5 Flash
+      </div>
+    </div>
+
+    <!-- 슬라이드 2: 서비스 소개 -->
+    <div class="slide" id="sl-2">
+      <div class="slide-header">
+        <div class="sh-tag">서비스 개요</div>
+        <div class="sh-title">설치와 가입 없는 실시간 파티 게임</div>
+        <div class="sh-sub">브라우저 접속만으로 친구들과 즉시 모여 3가지 게임을 연속으로 즐기는 서비스</div>
+      </div>
+      <div class="split-layout">
+        <div class="info-card" style="--card-accent: var(--a1); height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 36px;">
+          <div style="font-size: 1.8rem; font-weight: 800; line-height: 1.4; color: #fff; margin-bottom: 16px;">
+            "설치와 로그인 없이,<br>링크 하나로<br><span style="color:var(--a1)">친구들과 바로 한 판.</span>"
+          </div>
+          <div style="font-size: 1.05rem; line-height: 1.7; color: var(--text2);">
+            별도의 프로그램 설치나 회원가입 절차 없이 데스크톱, 노트북 브라우저에서 방 링크 하나로 친구들을 초대해 즐기는 실시간 멀티플레이 웹 파티 플랫폼입니다.
+          </div>
+        </div>
+        <div class="card-list">
+          <div class="info-card" style="--card-accent: var(--a2);">
+            <div class="info-card-title">01. 누구나 5초 만에 접속</div>
+            <div class="info-card-desc">설치나 복잡한 가입 없이 닉네임만 입력하면 브라우저에서 즉시 게임을 시작합니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a6);">
+            <div class="info-card-title">02. 링크 하나로 간편한 초대</div>
+            <div class="info-card-desc">복잡한 방 번호 입력 없이 초대 링크 복사 한 번으로 친구들을 같은 방으로 모읍니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a4);">
+            <div class="info-card-title">03. 3가지 게임 연속 플레이</div>
+            <div class="info-card-desc">방을 새로 파거나 재접속할 필요 없이 대기실에서 빙고, 라이어, 폭탄 게임을 연속으로 이어 즐깁니다.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 3: 공식 마스코트 -->
+    <div class="slide" id="sl-3">
+      <div class="slide-header">
+        <div class="sh-tag">마스코트 소개</div>
+        <div class="sh-title">공식 마스코트 (Pick) &amp; 8색 아바타</div>
+        <div class="sh-sub">회원가입 없는 웹 환경에서 참가자를 구분짓는 대표 비주얼 캐릭터</div>
+      </div>
+      <div class="split-layout">
+        <div class="media-card">
+          <div class="media-card-img-wrap">
+            <img src="/Screenshot/21Week/Pick.png" alt="PickPlay 공식 마스코트">
+          </div>
+          <div class="media-card-cap">공식 마스코트 (Pick)</div>
+        </div>
+        <div class="card-list">
+          <div class="info-card" style="--card-accent: var(--a1);">
+            <div class="info-card-title">01. 친근한 대표 마스코트 (Pick)</div>
+            <div class="info-card-desc">PickPlay의 친근함과 파티 게임의 유쾌한 정체성을 담은 서비스 대표 캐릭터입니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a2);">
+            <div class="info-card-title">02. 플레이어 식별 8색 팔레트</div>
+            <div class="info-card-desc">프로필 사진이 없는 웹 환경에서 참가자 간 혼선을 방지하기 위해 방 입장 시 고유 색상이 자동 부여됩니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a5);">
+            <div class="info-card-title">03. 인게임 전반의 인터랙션 일체화</div>
+            <div class="info-card-desc">대기실 좌석 배치부터 인게임 턴 표시, 최종 결과창 우승자 세리머니까지 일관되게 적용됩니다.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 4: 빙고 게임 -->
+    <div class="slide" id="sl-4">
+      <div class="slide-header">
+        <div class="sh-tag">게임 01</div>
+        <div class="sh-title">빙고 게임</div>
+        <div class="sh-sub">Gemini AI가 생성한 단어로 채우는 실시간 5×5 턴제 빙고</div>
+      </div>
+      <div class="split-layout">
+        <div class="media-card">
+          <div class="media-card-img-wrap">
+            <img src="/Screenshot/25Week/Test.gif" alt="빙고 플레이 화면">
+          </div>
+          <div class="media-card-cap">5×5 단어 선택 및 실시간 빙고 줄 완성 플레이</div>
+        </div>
+        <div class="card-list">
+          <div class="info-card" style="--card-accent: var(--a5);">
+            <div class="info-card-title">Gemini AI 실시간 단어 생성</div>
+            <div class="info-card-desc">고정된 숫자나 단어가 아닌, 유저가 입력한 어떤 주제든 AI가 25개 연관 단어를 즉시 생성해 나만의 빙고판을 완성합니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a1);">
+            <div class="info-card-title">판세를 뒤흔드는 4종 전략 아이템</div>
+            <div class="info-card-desc">보드 전체 셔플, 단어 잠금, 연속 호명, 상대 턴 스킵 등 전세를 뒤집는 4종의 전략 스킬 카드를 획득하고 발동합니다. (이벤트 ON/OFF 설정 가능)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 5: 라이어 게임 -->
+    <div class="slide" id="sl-5">
+      <div class="slide-header">
+        <div class="sh-tag">게임 02</div>
+        <div class="sh-title">라이어 게임</div>
+        <div class="sh-sub">진짜 제시어를 모르는 라이어를 찾아내는 실시간 심리 추리 게임</div>
+      </div>
+      <div class="split-layout">
+        <div class="media-card">
+          <div class="media-card-img-wrap">
+            <img src="/Screenshot/25Week/Test2.gif" alt="라이어 플레이 화면">
+          </div>
+          <div class="media-card-cap">라이어 검거 후 최후의 정답 맞히기 플레이</div>
+        </div>
+        <div class="card-list">
+          <div class="info-card" style="--card-accent: var(--a4);">
+            <div class="info-card-title">2가지 모드: 클래식 &amp; 라이어 워드</div>
+            <div class="info-card-desc">제시어를 아예 모르는 '클래식 모드'와, 유사하지만 미세하게 다른 단어를 받아 본인도 모른 채 대화하는 고도의 심리전 '라이어 워드 모드'를 지원합니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a1);">
+            <div class="info-card-title">최후의 역전 정답 추리 시스템</div>
+            <div class="info-card-desc">라이어가 지목되어 검거되더라도, 최후 변론에서 시민들의 진짜 제시어를 맞히면 단번에 승리를 역전하는 반전 요소를 제공합니다.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 6: 폭탄 돌리기 -->
+    <div class="slide" id="sl-6">
+      <div class="slide-header">
+        <div class="sh-tag">게임 03</div>
+        <div class="sh-title">폭탄 돌리기</div>
+        <div class="sh-sub">제한 시간 안에 주제 단어를 입력해 폭탄을 넘기는 스피드 서바이벌</div>
+      </div>
+      <div class="split-layout">
+        <div class="media-card">
+          <div class="media-card-img-wrap">
+            <img src="/Screenshot/25Week/Test3.gif" alt="폭탄 돌리기 플레이 화면">
+          </div>
+          <div class="media-card-cap">제한 시간 내 단어 입력 및 폭탄 넘기기 플레이</div>
+        </div>
+        <div class="card-list">
+          <div class="info-card" style="--card-accent: var(--a3);">
+            <div class="info-card-title">원형 경기장 UI &amp; 실시간 타이핑 중계</div>
+            <div class="info-card-desc">원형 경기장에 참가자들을 배치하고, 폭탄 보유자의 실시간 타이핑 과정을 전원에 생중계하여 현장감을 극대화합니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a6);">
+            <div class="info-card-title">주기형 슈퍼 폭탄 &amp; 실시간 단어 검증</div>
+            <div class="info-card-desc">매 3번째 턴마다 시간이 단축된 슈퍼 폭탄이 발동하며, 서버 실시간 단어 검증과 하트 차감으로 최후의 1인을 가립니다.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 7: 게임 결과창 -->
+    <div class="slide" id="sl-7">
+      <div class="slide-header">
+        <div class="sh-tag">게임 결과</div>
+        <div class="sh-title">최종 결과창 &amp; 순위 산정</div>
+        <div class="sh-sub">게임 종료 후 공정한 순위 산정 기준과 우승자 연출 제공</div>
+      </div>
+      <div class="split-layout">
+        <div class="media-card">
+          <div class="media-card-img-wrap">
+            <img src="/Screenshot/22Week/ResultGame.PNG" alt="최종 게임 결과창 화면">
+          </div>
+          <div class="media-card-cap">우승자 하이라이트 세리머니 &amp; 스코어보드</div>
+        </div>
+        <div class="card-list">
+          <div class="info-card" style="--card-accent: var(--a1);">
+            <div class="info-card-title">우승자 하이라이트 세리머니</div>
+            <div class="info-card-desc">최종 승리자의 마스코트 캐릭터를 화면 중앙에 크게 강조하고, 1~3위 참가자에게 금·은·동 메달 배지를 수여합니다.</div>
+          </div>
+          <div class="info-card" style="--card-accent: var(--a2);">
+            <div class="info-card-title">게임별 공정한 순위 판정 기준</div>
+            <div class="info-card-desc">빙고의 경우 동점자 발생 시 [우승자 달성 ➡️ 완성 줄 수 ➡️ 아이템 절약 순]으로 자동 정렬하며 투명하게 안내합니다.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 8: 시스템 구조 -->
+    <div class="slide" id="sl-8">
+      <div class="slide-header">
+        <div class="sh-tag">시스템 구조</div>
+        <div class="sh-title">실시간 동기화 아키텍처</div>
+        <div class="sh-sub">끊김 없는 실시간 플레이를 위해 서버 메모리 연산과 영구 DB를 분리한 구조</div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: stretch; margin-top: 20px;">
+        <div class="info-card" style="--card-accent: var(--a2);">
+          <div style="font-size: 0.85rem; color: var(--a2); font-weight: 800; margin-bottom: 6px;">01. CLIENT</div>
+          <div class="info-card-title">웹 브라우저</div>
+          <div class="info-card-desc">설치 없이 링크로 즉시 접속하며, 플레이어 조작을 Socket.IO를 통해 0.01초 단위로 송수신합니다.</div>
+        </div>
+        <div class="info-card" style="--card-accent: var(--a1); border: 2px solid var(--a1); background: rgba(255,107,74,0.06);">
+          <div style="font-size: 0.85rem; color: var(--a1); font-weight: 800; margin-bottom: 6px;">02. CORE SERVER (중앙 엔진)</div>
+          <div class="info-card-title">Node.js 서버 메모리</div>
+          <div class="info-card-desc">인게임 단어 검증 및 타이머, 턴 관리를 느린 DB 조회 없이 메모리에서 즉시 연산하여 지연 시간을 최소화합니다.</div>
+        </div>
+        <div class="info-card" style="--card-accent: var(--a6);">
+          <div style="font-size: 0.85rem; color: var(--a6); font-weight: 800; margin-bottom: 6px;">03. DATABASE</div>
+          <div class="info-card-title">MySQL 데이터베이스</div>
+          <div class="info-card-desc">실시간 진행과 분리된 영구 저장소로, 단어 사전 데이터 및 30일 캐시 단어를 비동기로 안전하게 관리합니다.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 9: AI 단어 생성 -->
+    <div class="slide" id="sl-9">
+      <div class="slide-header">
+        <div class="sh-tag">AI 파이프라인</div>
+        <div class="sh-title">AI 단어 생성 &amp; 캐싱 파이프라인</div>
+        <div class="sh-sub">Google Gemini 2.5 Flash 기반의 실시간 단어 생성 및 MySQL 캐싱 최적화</div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 10px;">
+        <div class="info-card" style="--card-accent: var(--a2);">
+          <div class="info-card-title">30일 주기 DB 캐싱 &amp; 최신 트렌드 갱신</div>
+          <div class="info-card-desc">
+            유저가 입력한 주제로 AI가 생성한 단어는 30일간 DB에 보관되어 이후 동일 테마 호출 시 <strong>0초 만에 즉시 로딩</strong>됩니다. 30일 경과 시 최신 트렌드로 자동 갱신하여 API 비용을 대폭 절감합니다.
+          </div>
+        </div>
+        <div class="info-card" style="--card-accent: var(--a1);">
+          <div class="info-card-title">무중단 서비스 보장 (2중 Fallback)</div>
+          <div class="info-card-desc">
+            외부 네트워크 장애, API 할당량 초과 등이 발생하더라도 <strong>기존 캐시 단어로 즉시 자동 우회(Fallback)</strong>하며, 최초 장애 시에도 5종 기본 프리셋 테마로 즉시 전환되어 게임이 멈추지 않습니다.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 슬라이드 10: 마무리 & QR -->
+    <div class="slide" id="sl-10" style="justify-content: center; align-items: center; text-align: center;">
+      <h2 style="font-size: 3.5rem; font-weight: 900; color: #fff; margin-bottom: 24px;">
+        감사합니다
+      </h2>
+      <div style="display:flex; gap: 24px; max-width: 860px; width: 100%; justify-content: center; align-items: center; margin-bottom: 28px;">
+        <div class="info-card" style="flex: 1; text-align: left; --card-accent: var(--a1);">
+          <div class="info-card-title">배포 환경 &amp; 실시간 운영</div>
+          <div class="info-card-desc">
+            학내 서버(infognu) 및 GitHub 연동을 통해 상시 접속 가능한 실시간 웹 게임 환경을 운영 중입니다.<br>
+            <span style="color:var(--a1); font-weight:700; font-size:0.85rem; display:inline-block; margin-top:8px;">http://infognu.ansan.ac.kr:3000/</span>
+          </div>
+        </div>
+        <div style="background: #fff; padding: 12px; border-radius: 16px; display:flex; flex-direction:column; align-items:center;">
+          <img src="/qr_pickplay.png" alt="PickPlay 접속 QR" style="width: 140px; height: 140px; display:block;">
+          <span style="font-size: 0.75rem; font-weight: 800; color: #0F172A; margin-top: 6px;">스마트폰 바로 접속</span>
+        </div>
+      </div>
+      <div style="font-size: 2.4rem; font-weight: 800; color: var(--text3);">Q &amp; A</div>
+    </div>
+
+  </div>
+
+  <!-- 하단 내비게이션 바 -->
+  <div id="nav-bar">
+    <button class="nav-btn" onclick="prevSlide()">&larr; 이전</button>
+    <div class="dots-row" id="dots"></div>
+    <div style="display:flex; align-items:center; gap: 14px;">
+      <span id="counter">01 / 10</span>
+      <button class="nav-btn" onclick="nextSlide()">다음 &rarr;</button>
+    </div>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    const dotsContainer = document.getElementById('dots');
+    const counter = document.getElementById('counter');
+    let currentIndex = 0;
+
+    slides.forEach((_, idx) => {
+      const d = document.createElement('div');
+      d.className = 'dot' + (idx === 0 ? ' active' : '');
+      d.onclick = () => goTo(idx);
+      dotsContainer.appendChild(d);
+    });
+
+    const dots = document.querySelectorAll('.dot');
+
+    function update() {
+      slides.forEach((s, idx) => s.classList.toggle('active', idx === currentIndex));
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === currentIndex));
+      counter.textContent = String(currentIndex + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
+    }
+
+    function goTo(idx) {
+      if (idx < 0 || idx >= slides.length) return;
+      currentIndex = idx;
+      update();
+    }
+    function nextSlide() { goTo(currentIndex + 1); }
+    function prevSlide() { goTo(currentIndex - 1); }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') nextSlide();
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') prevSlide();
+    });
+  </script>
+</body>
+</html>
+

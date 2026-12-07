@@ -1,0 +1,3255 @@
+@layer game {
+    /**
+ * PickPlay - Ingame Liar Game (스타일 C: 수사 사건 기록철 - 클로드 분리 시안 100% 이식)
+ * Version: v26.11.47
+ */
+
+    :root {
+        --liar-ink: #2C1810;
+        --liar-desk-bg: #1b120c;
+        --liar-board-felt: #dfd4b3;
+        --liar-board-border: #b5a282;
+        --liar-board-shadow: #8f795c;
+        --liar-manila: #ffffff;
+        --liar-manila-border: #2C1810;
+        --liar-gold: #f1c40f;
+        --liar-stamp-red: #A8201A;
+        --liar-stamp-green: #27ae60;
+        --liar-quote-accent: #FC944D;
+    }
+
+    /* ========================================================
+   전역 레이아웃 및 뷰포트 고정 (100vh 절대 밀림 없음)
+   ======================================================== */
+    body.game-theme-liar,
+    body.game-mode-liar {
+        background-color: var(--liar-desk-bg);
+        background-image:
+            radial-gradient(circle at 50% 30%, rgba(56, 36, 23, 0.45) 0%, rgba(27, 18, 12, 0.95) 100%),
+            repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.04) 0px, rgba(0, 0, 0, 0.04) 2px, transparent 2px, transparent 6px);
+        color: var(--liar-ink);
+        overflow: hidden;
+    }
+
+    body.game-mode-liar #top-global-header,
+    body.game-mode-liar #right-sidebar,
+    body.game-mode-liar #left-sidebar,
+    body.game-mode-liar #user-grid,
+    body.game-mode-liar #liar-grid-board,
+    body.game-mode-liar #liar-timer-ui,
+    body.game-mode-liar #liar-reaction-palette,
+    body.game-mode-liar #liar-input-zone,
+    body.game-mode-liar .liar-waiting-area,
+    body.game-mode-liar .waiting-area,
+    body #liar-container.hidden-container {
+        display: none;
+    }
+
+    /* 래퍼 및 컨테이너 100vw 전면 개방 */
+    body.game-mode-liar #main-wrapper {
+        max-width: 100vw;
+        width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    body.game-mode-liar #game-container {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: 100vw;
+        height: 100dvh;
+        min-width: 0;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    body.game-mode-liar #liar-container:not(.hidden-container) {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        width: 98vw;
+        max-width: min(95vw, 180vh);
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: 0 auto;
+        padding: 8px 10px 8px;
+        box-sizing: border-box;
+        overflow: hidden;
+        z-index: 10;
+    }
+
+    body.game-mode-liar .liar-player-ui,
+    body.game-mode-liar .player-ui.liar-player-ui {
+        position: static;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        flex: 1 1 0;
+        width: 100%;
+        height: calc(100dvh - 16px);
+        min-height: calc(100dvh - 16px);
+        max-height: calc(100dvh - 16px);
+        max-width: none;
+        box-sizing: border-box;
+        overflow: hidden;
+        z-index: 10;
+    }
+
+    /* ========================================================
+   1. 상단 통합 수사 턴 & 타이머 배너 (매닐라 서류철 헤더)
+   ======================================================== */
+    .top-investigation-bar {
+        width: 100%;
+        max-width: min(94vw, 175vh);
+        min-height: clamp(3.8rem, 6.6vh, 4.5rem);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 12px;
+        background: #E8D5B5;
+        border: 3px solid #382417;
+        border-radius: 8px;
+        padding: 10px 18px;
+        box-shadow: 0 4px 0 #1A0F08;
+        flex-shrink: 0;
+        margin-bottom: 8px;
+        box-sizing: border-box;
+    }
+
+    .bar-left-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-self: start;
+    }
+
+    .chip-mode {
+        background: transparent;
+        color: var(--liar-ink);
+        border: none;
+        font-size: 13px;
+        font-weight: 900;
+        padding: 2px 0;
+        letter-spacing: -0.01em;
+    }
+
+    .chip-mode.is-word-mode {
+        color: #991B1B;
+    }
+
+    .bar-center-focus {
+        justify-self: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #FFFDF8;
+        border: 2px solid #382417;
+        border-radius: 6px;
+        padding: 5px 16px;
+        box-shadow: 0 2px 0 #382417;
+    }
+
+    .badge-round {
+        background: #991B1B;
+        color: #FFFDF8;
+        font-size: 13.5px;
+        font-weight: 900;
+        padding: 4px 11px;
+        border-radius: 4px;
+        border: 1.5px solid #382417;
+        letter-spacing: 0.2px;
+        box-shadow: 0 2px 0 #382417;
+    }
+
+    .chip-category,
+    .chip-score {
+        background: transparent;
+        border: none;
+        border-left: 1.5px solid rgba(56, 36, 23, 0.35);
+        padding: 2px 0 2px 10px;
+        color: var(--liar-ink);
+        font-size: 13px;
+        font-weight: 900;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .chip-score {
+        color: #7C2D12;
+    }
+
+    .bar-right-turn {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        justify-self: end;
+    }
+
+    .turn-announcement {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .speaker-pill {
+        background: #F1C40F;
+        color: var(--liar-ink);
+        font-size: 12.5px;
+        font-weight: 900;
+        padding: 4px 10px;
+        border-radius: 4px;
+        border: 1.5px solid #382417;
+    }
+
+    .speaker-pill.is-my-turn {
+        background: #E85A2A;
+        color: #FFFDF8;
+    }
+
+    .speaker-name-strong {
+        color: var(--liar-ink);
+        font-size: clamp(0.98rem, 1.3vw, 1.15rem);
+        font-weight: 900;
+        display: inline-flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+
+    .speaker-next-sub {
+        font-size: 12px;
+        font-weight: 800;
+        color: rgba(56, 36, 23, 0.72);
+    }
+
+    .timer-gauge-block {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #382417;
+        padding: 4px 12px;
+        border-radius: 5px;
+        border: 1.5px solid #1A0F08;
+    }
+
+    .timer-seconds-num {
+        color: #ffcc00;
+        font-size: 18px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        min-width: 36px;
+        text-align: center;
+        transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    #liar-container .timer-seconds-num.is-urgent {
+        color: #FF6B5B;
+        font-size: 21px;
+        transform: scale(1.06);
+    }
+
+    /* ========================================================
+   수사 테이블 메인 보드 (PickPlay 미색 펠트)
+   ======================================================== */
+    #liar-container .liar-table-board {
+        flex: 1 1 0;
+        width: 100%;
+        max-width: min(94vw, 175vh);
+        height: auto;
+        min-height: 0;
+        background: var(--liar-board-felt);
+        border: 3px solid var(--liar-board-border);
+        border-radius: 14px;
+        box-shadow: 0 6px 0 var(--liar-board-shadow);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 10px 14px;
+        margin-bottom: 6px;
+        box-sizing: border-box;
+    }
+
+    /* ========================================================
+   [페이즈 1] 기밀 역할 확인 (어두운 책상 위 서류철 파일)
+   ======================================================== */
+    .liar-phase-1-layer {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        background: #362216;
+        border: 3px solid #2C1810;
+        border-radius: 12px;
+        padding: 2vh 3vw;
+        box-sizing: border-box;
+        overflow: hidden;
+        transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .liar-phase-1-layer.is-leaving {
+        opacity: 0;
+        transform: scale(0.96) translateY(-2vh);
+        pointer-events: none;
+    }
+
+    /* 1단계: 중앙 단독 기밀 봉투 */
+    .liar-p1-sealed-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: min(58vw, 48vh * 1.75);
+        transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);
+    }
+
+    .liar-phase-1-layer.is-opened .liar-p1-sealed-stage {
+        opacity: 0;
+        transform: scale(0.86) translateX(-18vw);
+        pointer-events: none;
+        position: absolute;
+    }
+
+    .liar-p1-envelope {
+        width: 100%;
+        aspect-ratio: 1.75 / 1;
+        position: relative;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: none;
+        perspective: 1100px;
+    }
+
+    .liar-env-back {
+        position: absolute;
+        inset: 0;
+        background: #8F744B;
+        border: 3.5px solid #2C1810;
+        border-radius: 14px;
+        box-shadow: 0 10px 0 #140B06;
+        z-index: 1;
+    }
+
+    .liar-env-front {
+        position: absolute;
+        inset: 0;
+        background: #DFC89F;
+        border: 3.5px solid #2C1810;
+        border-radius: 14px;
+        z-index: 3;
+        overflow: hidden;
+    }
+
+    .liar-env-front::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(to bottom right, transparent 49.4%, #B59969 49.7%, #B59969 50.3%, transparent 50.6%),
+            linear-gradient(to bottom left, transparent 49.4%, #B59969 49.7%, #B59969 50.3%, transparent 50.6%);
+        opacity: 0.55;
+        pointer-events: none;
+    }
+
+    .liar-env-recipient {
+        position: absolute;
+        bottom: 2.4vh;
+        left: 2.2vw;
+        z-index: 4;
+        background: #FFF9E6;
+        border: 2px solid #2C1810;
+        border-radius: 3px;
+        padding: 0.6vh 1.1vw;
+        font-size: clamp(11px, 0.95vw, 14px);
+        font-weight: 900;
+        color: #2C1810;
+        transform: rotate(-1.5deg);
+        box-shadow: 0 3px 0 #8E7A5E;
+    }
+
+    .liar-env-case {
+        position: absolute;
+        bottom: 2.2vh;
+        right: 2vw;
+        z-index: 4;
+        font-size: clamp(10px, 0.85vw, 13px);
+        font-weight: 900;
+        color: #6E5849;
+        letter-spacing: 0.06em;
+    }
+
+    .liar-env-flap-wrap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 56%;
+        transform-origin: top center;
+        transform: rotateX(0deg);
+        z-index: 4;
+        filter: drop-shadow(0 5px 0 rgba(44, 24, 16, 0.22));
+        transition: transform 0.24s ease-out;
+    }
+
+    .liar-p1-envelope.opening .liar-env-flap-wrap {
+        transform: rotateX(170deg);
+    }
+
+    .liar-env-flap-fill {
+        position: absolute;
+        inset: 0;
+        background: #D3B889;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+
+    .liar-env-flap-svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .liar-wax-seal-btn {
+        position: absolute;
+        left: 50%;
+        top: 55%;
+        transform: translate(-50%, -50%);
+        z-index: 6;
+        width: clamp(86px, 9vw, 124px);
+        aspect-ratio: 1 / 1;
+        background: #B71C1C;
+        color: #FFFDF8;
+        border: 3.5px solid #2C1810;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font-size: clamp(15px, 1.55vw, 24px);
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        box-shadow: 0 5px 0 #7A1010, inset 0 0 0 4px rgba(255, 232, 214, 0.35);
+        transition: transform 0.14s ease, opacity 0.15s ease;
+    }
+
+    .liar-p1-envelope:hover .liar-wax-seal-btn {
+        transform: translate(-50%, -53%) scale(1.05);
+    }
+
+    .liar-p1-envelope.opening .liar-wax-seal-btn {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.75);
+    }
+
+    /* 2단계: 개봉 후 [좌: 초대 편지] + [우: 목걸이 입장 패스] */
+    .liar-p1-unboxed {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1.8vw;
+        opacity: 0;
+        pointer-events: none;
+        transform: scale(0.94);
+        transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.2, 0.9, 0.25, 1);
+        position: absolute;
+        inset: 0;
+        padding: 2vh 3vw;
+        box-sizing: border-box;
+    }
+
+    .liar-phase-1-layer.is-opened .liar-p1-unboxed {
+        opacity: 1;
+        pointer-events: auto;
+        transform: scale(1);
+    }
+
+    .liar-opened-letter {
+        width: min(48vw, 58vh * 1.35);
+        aspect-ratio: 1.35 / 1;
+        container-type: inline-size;
+        background: #FFF9E6;
+        border: 3.5px solid #2C1810;
+        border-radius: 14px;
+        box-shadow: 0 9px 0 #140B06;
+        padding: 3% 3.2%;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        transform: translateX(4vw) rotate(0deg);
+        transition: transform 0.42s cubic-bezier(0.18, 0.92, 0.28, 1);
+    }
+
+    .liar-phase-1-layer.is-opened .liar-opened-letter {
+        transform: translateX(0) rotate(-1.5deg);
+    }
+
+    .liar-letter-inner {
+        flex: 1;
+        border: 2.5px dashed #C7B493;
+        border-radius: 10px;
+        padding: 3.2% 4%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 2%;
+    }
+
+    .liar-letter-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 2px solid #DFD2B7;
+        padding-bottom: 1vh;
+    }
+
+    .liar-letter-to {
+        font-size: clamp(13px, 1.05vw, 16px);
+        font-weight: 900;
+        color: #2C1810;
+    }
+
+    .liar-letter-stamp {
+        display: inline-block;
+        border: 2.5px solid #B71C1C;
+        color: #B71C1C;
+        padding: 0.3vh 0.85vw;
+        border-radius: 6px;
+        font-size: clamp(10px, 0.85vw, 13px);
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        transform: rotate(-3deg);
+    }
+
+    .liar-letter-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        text-align: left;
+        padding: 1% 1.5%;
+    }
+
+    .liar-letter-msg {
+        width: 100%;
+        font-size: clamp(12px, 3.2cqi, 28px);
+        font-weight: 700;
+        color: #2C1810;
+        line-height: 2.05;
+        word-break: keep-all;
+    }
+
+    .liar-letter-msg .hl-role {
+        display: inline-block;
+        font-size: 1.24em;
+        font-weight: 900;
+        color: #2E6F40;
+        background: rgba(46, 111, 64, 0.13);
+        border-bottom: 3.5px solid #2E6F40;
+        padding: 0 0.45vw;
+        border-radius: 4px 4px 0 0;
+        line-height: 1.3;
+    }
+
+    .liar-letter-msg .hl-role.is-liar {
+        color: #B71C1C;
+        background: rgba(183, 28, 28, 0.13);
+        border-bottom-color: #B71C1C;
+    }
+
+    .liar-letter-msg .hl-cat {
+        display: inline-block;
+        font-size: 1.15em;
+        font-weight: 900;
+        color: #2C1810;
+        background: rgba(229, 169, 59, 0.25);
+        border-bottom: 3.5px solid #B67D1A;
+        padding: 0 0.45vw;
+        border-radius: 4px 4px 0 0;
+        line-height: 1.3;
+    }
+
+    .liar-letter-msg .hl-word {
+        display: inline-block;
+        font-size: 1.38em;
+        font-weight: 900;
+        color: #2C1810;
+        background: rgba(44, 24, 16, 0.08);
+        border-bottom: 4px solid #2C1810;
+        padding: 0 0.5vw;
+        border-radius: 4px 4px 0 0;
+        line-height: 1.25;
+        margin: 0 0.15vw;
+    }
+
+    .liar-letter-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 2px solid #DFD2B7;
+        padding-top: 1vh;
+        font-size: clamp(10px, 0.8vw, 12px);
+        font-weight: 800;
+        color: #8A7659;
+    }
+
+    /* 우측 목걸이 입장 패스 */
+    .liar-entry-pass-wrap {
+        width: min(23vw, 28vh * 1.05);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        transform: translateX(-4vw) rotate(0deg);
+        transition: transform 0.44s cubic-bezier(0.18, 0.92, 0.28, 1) 60ms;
+    }
+
+    .liar-phase-1-layer.is-opened .liar-entry-pass-wrap {
+        transform: translateX(0) rotate(3.5deg);
+    }
+
+    .liar-pass-lanyard {
+        position: absolute;
+        bottom: 97%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 54%;
+        height: 45vh;
+        z-index: 2;
+        pointer-events: none;
+    }
+
+    .liar-entry-pass {
+        width: 100%;
+        aspect-ratio: 3 / 4.4;
+        background: #FBF8F1;
+        border: 3.5px solid #2C1810;
+        border-radius: 14px;
+        box-shadow: 0 10px 0 #140B06;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        position: relative;
+        z-index: 1;
+    }
+
+    .liar-pass-header {
+        background: #2C1810;
+        color: #F5EEDC;
+        padding: 1.2vh 1.3vw;
+    }
+
+    .liar-pass-hole {
+        width: clamp(28px, 3vw, 42px);
+        height: clamp(7px, 0.8vh, 10px);
+        background: #362216;
+        border: 2px solid #594436;
+        border-radius: 4px;
+        margin: 0 auto 0.6vh;
+    }
+
+    .liar-pass-header-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: clamp(10px, 0.85vw, 13px);
+        font-weight: 900;
+        letter-spacing: 0.06em;
+    }
+
+    .liar-pass-body {
+        flex: 1;
+        padding: 1.6vh 1.2vw;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.2vh;
+    }
+
+    .liar-pass-avatar {
+        width: 58%;
+        max-width: 165px;
+        min-width: 78px;
+        aspect-ratio: 1 / 1;
+        border-radius: 14px;
+        background: #EFE4CC;
+        border: 3px solid #2C1810;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6%;
+        box-sizing: border-box;
+        box-shadow: 0 4px 0 #B5A38C;
+    }
+
+    .liar-pass-avatar svg {
+        width: 100%;
+        height: 100%;
+    }
+
+    .liar-pass-identity {
+        text-align: center;
+    }
+
+    .liar-pass-identity strong {
+        display: block;
+        font-size: clamp(15px, 1.25vw, 19px);
+        font-weight: 900;
+        color: #2C1810;
+    }
+
+    .liar-pass-order-stamp {
+        display: inline-block;
+        margin-top: 0.5vh;
+        padding: 0.3vh 0.8vw;
+        border: 2px solid #2C1810;
+        border-radius: 6px;
+        background: #EFE4CC;
+        font-size: clamp(11px, 0.88vw, 13px);
+        font-weight: 900;
+        color: #2C1810;
+    }
+
+    .liar-pass-stub {
+        border-top: 2.5px dashed #9E8B70;
+        background: #F4EBDA;
+        padding: 1.4vh 1.2vw;
+        display: flex;
+        flex-direction: column;
+        gap: 1vh;
+    }
+
+    .liar-pass-ready-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: clamp(11px, 0.85vw, 13px);
+        font-weight: 800;
+        color: #6E5849;
+    }
+
+    .liar-lamp-group {
+        display: flex;
+        gap: 0.3vw;
+    }
+
+    .liar-lamp-dot {
+        width: clamp(7px, 0.6vw, 10px);
+        aspect-ratio: 1 / 1;
+        border-radius: 2px;
+        background: #D2C3AA;
+        border: 1.5px solid #2C1810;
+    }
+
+    .liar-lamp-dot.on {
+        background: #52B854;
+    }
+
+    .btn-ready-p1 {
+        width: 100%;
+        padding: 1.2vh 1vw;
+        border-radius: 10px;
+        border: 3px solid #2C1810;
+        background: #E5A93B;
+        color: #2C1810;
+        font-size: clamp(12px, 1vw, 15px);
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 4px 0 #A67318;
+        transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .btn-ready-p1:active {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #A67318;
+    }
+
+    .btn-ready-p1:disabled {
+        opacity: 0.65;
+        cursor: default;
+    }
+
+    @media (max-width: 760px) {
+        .liar-p1-sealed-stage {
+            width: 88vw;
+        }
+
+        .liar-p1-unboxed {
+            flex-direction: column;
+            gap: 2vh;
+            padding: 1.5vh 3vw;
+        }
+
+        .liar-opened-letter {
+            width: 90vw;
+            aspect-ratio: 1.45 / 1;
+        }
+
+        .liar-entry-pass-wrap {
+            width: 68vw;
+        }
+
+        .liar-pass-lanyard {
+            display: none;
+        }
+
+        .liar-entry-pass {
+            aspect-ratio: auto;
+        }
+    }
+
+    /* ========================================================
+   2. 수사 테이블 (공개 정보 전용 진술 카드 7~8인)
+   ======================================================== */
+    .liar-phase-board-layer {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 0;
+        position: relative;
+    }
+
+    .table-dossier-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        align-content: stretch;
+        column-gap: clamp(16px, 2.8vw, 44px);
+        row-gap: clamp(14px, 2vh, 22px);
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
+    /* 공개 정보 카드 (컴팩트 용의자 진술서) */
+    .dossier-card {
+        background: #FFFDF7;
+        border: 2px solid var(--liar-ink);
+        border-radius: 6px;
+        box-shadow: 0 4px 0 #382417;
+        display: flex;
+        flex-direction: column;
+        padding: 8px 10px;
+        position: relative;
+        width: 100%;
+        max-width: 44vh;
+        justify-self: center;
+        min-height: 0;
+        user-select: none;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        box-sizing: border-box;
+    }
+
+    /* 발언 중인 사람 하이라이트 (네온 글로우 제거 -> 솔리드 오렌지 + 하드 섀도우) */
+    .dossier-card.is-active-speaker {
+        border: 3px solid #E85A2A;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 0 #9A3412;
+        z-index: 5;
+    }
+
+    .dossier-card:not(.is-active-speaker) {
+        opacity: 0.94;
+    }
+
+    .card-header-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+    }
+
+    .tag-speech-order {
+        background: #eedec7;
+        border: 1px solid #8c6b4e;
+        color: var(--liar-ink);
+        font-size: 11px;
+        font-weight: 900;
+        padding: 1px 7px;
+        border-radius: 3px;
+    }
+
+    .live-speaking-tag {
+        display: none;
+        background: #f1c40f;
+        color: var(--liar-ink);
+        font-size: 10px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 3px;
+        border: 1px solid var(--liar-ink);
+        animation: pulse-tag 1s infinite alternate;
+    }
+
+    .dossier-card.is-active-speaker .live-speaking-tag {
+        display: inline-block;
+    }
+
+    @keyframes pulse-tag {
+        0% {
+            transform: scale(0.95);
+            opacity: 0.85;
+        }
+
+        100% {
+            transform: scale(1.05);
+            opacity: 1;
+        }
+    }
+
+    /* 컴팩트 얼굴 무대 + 유저 정보 행 */
+    .card-profile-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+    }
+
+    .mugshot-stage {
+        width: clamp(3rem, 4.8vw, 3.6rem);
+        aspect-ratio: 1 / 1;
+        flex-shrink: 0;
+        background: #f9f6ed;
+        border: 1.5px solid #d5c3aa;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        background-image: repeating-linear-gradient(0deg,
+                rgba(56, 36, 23, 0.05) 0px,
+                rgba(56, 36, 23, 0.05) 1px,
+                transparent 1px,
+                transparent 10px);
+    }
+
+    .mugshot-stage svg {
+        width: 82%;
+        height: 82%;
+        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
+    }
+
+    .card-user-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 5px;
+    }
+
+    .card-user-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+        min-height: 18px;
+    }
+
+    .card-user-name {
+        font-size: 13.5px;
+        font-weight: 900;
+        color: var(--liar-ink);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .dossier-card.is-me .card-user-name {
+        display: inline-flex;
+        border-bottom: 2.5px solid #2C1810;
+        padding-bottom: 1px;
+    }
+
+    .badge-me {
+        background: #E5A93B;
+        color: #2C1810;
+        border: 1.5px solid #2C1810;
+        font-size: 10px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 3px;
+        line-height: 1.1;
+    }
+
+    .card-meta-badges {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .card-win-badge {
+        font-size: 11px;
+        font-weight: 900;
+        color: #7C2D12;
+    }
+
+    .card-meta-sep {
+        font-size: 11px;
+        font-weight: 900;
+        color: rgba(44, 24, 16, 0.38);
+    }
+
+    .lap-indicators {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 900;
+        color: rgba(44, 24, 16, 0.72);
+    }
+
+    .lap-dot {
+        color: #2C1810;
+    }
+
+    .lap-dot.empty {
+        color: #c4b094;
+    }
+
+    /* 진술 박스 (슬롯별 밑줄 + 우측 상단 소요시간 + 하단 투표 영역 예약) */
+    .speech-content-box {
+        container-type: inline-size;
+        background-color: #FFFDF8;
+        border: 1.5px solid rgba(56, 36, 23, 0.28);
+        border-left: 3.5px solid var(--liar-quote-accent);
+        border-radius: 4px;
+        padding: clamp(4px, 1.5cqw, 10px) clamp(8px, 2.5cqw, 14px);
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: clamp(3px, 1.4cqw, 10px);
+        overflow: hidden;
+    }
+
+    .speech-content-box.is-single-lap {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .speech-content-box.is-single-lap .speech-line:nth-child(2) {
+        display: none;
+    }
+
+    .speech-vote-reserve {
+        flex: 1 1 20%;
+        min-height: 16%;
+        max-height: 30%;
+        pointer-events: none;
+    }
+
+    .dossier-telemetry-row {
+        margin-bottom: 6px;
+        padding: 3px 8px;
+        background: #F4EAD4;
+        border: 1px solid #C8B496;
+        border-radius: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 800;
+        color: #5C432D;
+        letter-spacing: -0.01em;
+    }
+
+    .dossier-telemetry-row .tel-label {
+        color: rgba(56, 36, 23, 0.68);
+    }
+
+    .dossier-telemetry-row .tel-val {
+        color: var(--liar-ink);
+        font-weight: 900;
+    }
+
+    .card-header-right-tags {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .card-confirm-badge {
+        display: none;
+        background: #EFE4CE;
+        color: #5C432D;
+        border: 1px solid #8C6B4E;
+        font-size: 10px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 3px;
+    }
+
+    .card-confirm-badge.is-ready {
+        background: #DCFCE7;
+        color: #166534;
+        border-color: #166534;
+    }
+
+    .liar-phase-board-layer.is-role-confirm-wait .card-confirm-badge {
+        display: inline-block;
+    }
+
+    .speech-line {
+        position: relative;
+        flex-shrink: 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 5px;
+        padding: clamp(2px, 1.1cqw, 7px) clamp(46px, 15cqw, 68px) clamp(3px, 1.3cqw, 8px) 2px;
+        border-bottom: 1.5px solid rgba(56, 36, 23, 0.14);
+        font-size: clamp(0.74rem, 4.3cqw, 1.25rem);
+        line-height: 1.36;
+        min-height: 1.9em;
+        color: var(--liar-ink);
+        font-weight: 800;
+        word-break: break-all;
+    }
+
+    .speech-line.is-empty {
+        opacity: 0.55;
+    }
+
+    .speech-time-stamp {
+        position: absolute;
+        top: clamp(3px, 1.1cqw, 8px);
+        right: 2px;
+        font-size: clamp(9.5px, 2.8cqw, 12px);
+        font-weight: 800;
+        color: #6B4F3B;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .speech-lap-tag {
+        background: #8c6b4e;
+        color: #ffffff;
+        font-size: 9.5px;
+        font-weight: 900;
+        padding: 1px 4px;
+        border-radius: 2px;
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+
+    .speech-text {
+        flex: 1;
+    }
+
+    .speech-text.waiting {
+        color: #a8947f;
+        font-style: italic;
+        font-weight: 600;
+    }
+
+    /* ========================================================
+   3. 하단 컨트롤 영역: [내 진술 입력창] + [내 기밀 서류철 폴더]
+   ======================================================== */
+    .bottom-action-dock {
+        width: 100%;
+        max-width: min(94vw, 175vh);
+        height: clamp(56px, 7.2vh, 72px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-shrink: 0;
+        box-sizing: border-box;
+    }
+
+    .liar-dock-status {
+        flex: 1;
+        height: clamp(52px, 6.6vh, 66px);
+        background: #E8D5B5;
+        border: 2.5px solid #2C1810;
+        border-radius: 10px;
+        padding: 0 18px;
+        display: flex;
+        align-items: center;
+        font-size: clamp(0.84rem, 1.05vw, 0.96rem);
+        font-weight: 800;
+        color: #2C1810;
+        box-shadow: 0 4px 0 #1A0F08;
+        box-sizing: border-box;
+    }
+
+    /* 내 진술 입력창 (초대장/서류철 톤 통일) */
+    .my-speech-input-strip {
+        flex: 1;
+        height: clamp(52px, 6.6vh, 66px);
+        background: #E8D5B5;
+        border: 2.5px solid #2C1810;
+        border-radius: 10px;
+        padding: 6px 8px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        box-shadow: 0 4px 0 #1A0F08;
+        box-sizing: border-box;
+    }
+
+    .speech-char-counter {
+        font-size: clamp(0.75rem, 0.9vw, 0.85rem);
+        font-weight: 900;
+        color: #5E3F29;
+        font-variant-numeric: tabular-nums;
+        min-width: 46px;
+        text-align: right;
+        flex-shrink: 0;
+    }
+
+    .speech-input-field {
+        flex: 1;
+        height: 100%;
+        background: #FFFDF8;
+        border: 2px solid #2C1810;
+        border-radius: 7px;
+        padding: 0 14px;
+        font-size: clamp(0.88rem, 1.08vw, 1rem);
+        font-weight: 800;
+        color: #2C1810;
+        outline: none;
+        box-sizing: border-box;
+    }
+
+    .speech-input-field::placeholder {
+        color: #9A8470;
+        font-weight: 600;
+    }
+
+    .btn-submit-speech {
+        height: 100%;
+        background: #E5A93B;
+        border: 2px solid #2C1810;
+        color: #2C1810;
+        font-size: clamp(0.84rem, 1vw, 0.95rem);
+        font-weight: 900;
+        padding: 0 20px;
+        border-radius: 7px;
+        cursor: pointer;
+        box-shadow: 0 3px 0 #2C1810;
+        transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.1s ease;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .btn-submit-speech:hover {
+        background: #EDB64E;
+    }
+
+    .btn-submit-speech:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #2C1810;
+    }
+
+    /* 4페이즈용 투표 확인 바 */
+    .liar-p4-vote-footer {
+        flex: 1;
+        height: clamp(52px, 6.6vh, 66px);
+        background: #E8D5B5;
+        border: 2.5px solid #2C1810;
+        border-radius: 10px;
+        padding: 6px 8px 6px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: clamp(0.86rem, 1.05vw, 0.98rem);
+        font-weight: 800;
+        color: #2C1810;
+        box-shadow: 0 4px 0 #1A0F08;
+        box-sizing: border-box;
+    }
+
+    .liar-btn-confirm-vote {
+        height: 100%;
+        background: #B82924;
+        border: 2px solid #2C1810;
+        color: #FFFDF8;
+        font-size: clamp(0.84rem, 1vw, 0.95rem);
+        font-weight: 900;
+        padding: 0 20px;
+        border-radius: 7px;
+        cursor: pointer;
+        box-shadow: 0 3px 0 #2C1810;
+        transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.1s ease;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .liar-btn-confirm-vote:hover {
+        background: #CA332D;
+    }
+
+    .liar-btn-confirm-vote:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #2C1810;
+    }
+
+    /* [핵심 분리] 우측 하단 미니 초대 편지 봉투 */
+    .secret-dossier-folder-trigger {
+        margin-left: auto;
+        width: clamp(134px, 14vw, 174px);
+        height: clamp(58px, 7.6vh, 76px);
+        align-self: flex-end;
+        margin-bottom: -2px;
+        background: #D8B989;
+        border: 2.5px solid #2C1810;
+        border-radius: 6px;
+        box-shadow: 0 4px 0 #1A0F08;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+        user-select: none;
+        touch-action: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-bottom: 5px;
+        transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    .secret-dossier-folder-trigger:hover {
+        transform: translateY(-2px);
+        background: #E2C598;
+    }
+
+    .secret-dossier-folder-trigger:active,
+    .secret-dossier-folder-trigger.is-pressed {
+        transform: translateY(2px);
+        background: #C9A673;
+        box-shadow: 0 1px 0 #1A0F08;
+    }
+
+    .mini-env-flap {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 58%;
+        pointer-events: none;
+    }
+
+    .mini-env-seal {
+        position: relative;
+        z-index: 2;
+        width: clamp(22px, 2.5vh, 26px);
+        height: clamp(22px, 2.5vh, 26px);
+        border-radius: 50%;
+        background: #B82924;
+        border: 2px solid #2C1810;
+        box-shadow: 0 1.5px 0 #2C1810;
+        color: #FFF9E6;
+        font-size: 0.7rem;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 2px;
+        transform: rotate(-6deg);
+    }
+
+    .mini-env-hint {
+        position: relative;
+        z-index: 2;
+        font-size: clamp(0.64rem, 0.78vw, 0.74rem);
+        font-weight: 900;
+        color: #2C1810;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+    }
+
+    /* ========================================================
+   4. 꾹 누르고 있을 때 화면 중앙에 뜨는 [기밀 초대증]
+   ======================================================== */
+    .secret-modal-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 10, 6, 0.76);
+        z-index: 10000;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    }
+
+    .secret-modal-backdrop.is-open {
+        display: flex;
+    }
+
+    .liar-opened-letter.confidential-file-sheet {
+        transform: rotate(-1.5deg);
+        animation: dossier-pull-up 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes dossier-pull-up {
+        0% {
+            transform: translateY(20px) scale(0.96) rotate(-1.5deg);
+            opacity: 0;
+        }
+
+        100% {
+            transform: translateY(0) scale(1) rotate(-1.5deg);
+            opacity: 1;
+        }
+    }
+
+    /* ========================================================
+   [투표 & 개표 페이즈] 지목 버튼 & 최다 지목 스탬프
+   ======================================================== */
+    .stamp-arrest {
+        display: none;
+        margin-top: 6px;
+        width: 100%;
+        text-align: center;
+        padding: 5px 0;
+        border-radius: 4px;
+        border: 2px solid #382417;
+        background: #FFFDF8;
+        color: #991B1B;
+        font-size: 12px;
+        font-weight: 900;
+        box-shadow: 0 2px 0 #382417;
+        box-sizing: border-box;
+    }
+
+    .liar-phase-board-layer.mode-voting .dossier-card:not(.is-me) {
+        cursor: pointer;
+    }
+
+    .liar-phase-board-layer.mode-voting .dossier-card:not(.is-me) .stamp-arrest {
+        display: block;
+    }
+
+    .liar-phase-board-layer.mode-voting .dossier-card.is-me .stamp-arrest {
+        display: block;
+        background: #D4BE98;
+        border-color: rgba(56, 36, 23, 0.35);
+        color: rgba(44, 24, 16, 0.55);
+        box-shadow: none;
+    }
+
+    .dossier-card.is-vote-target {
+        border: 3px solid #991B1B;
+        box-shadow: 0 5px 0 #450A0A;
+    }
+
+    .dossier-card.is-vote-target .stamp-arrest {
+        background: #991B1B;
+        border-color: #2C1810;
+        color: #FFFDF8;
+        box-shadow: 0 2px 0 #2C1810;
+    }
+
+    /* ========================================================
+   증거 칩 저울 개표 및 체포 영장 연출
+   ======================================================== */
+    .liar-chip-home-dock {
+        width: clamp(30px, 2.8vw, 36px);
+        height: clamp(30px, 2.8vw, 36px);
+        border-radius: 50%;
+        border: 1.5px dashed #C7B28E;
+        background: #F4EBD7;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .liar-evidence-chip {
+        width: clamp(30px, 2.8vw, 36px);
+        height: clamp(30px, 2.8vw, 36px);
+        border-radius: 50%;
+        border: 3px solid var(--liar-ink);
+        background: #FFFDF8;
+        box-shadow: 0 3px 0 rgba(44, 24, 16, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .liar-evidence-chip.is-chip-pending {
+        opacity: 0;
+        transform: translateY(-14px) scale(1.15);
+    }
+
+    .liar-evidence-chip.is-chip-dropping {
+        animation: liarHomeChipDropIn 0.34s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+    }
+
+    @keyframes liarHomeChipDropIn {
+        0% {
+            opacity: 0;
+            transform: translateY(-16px) scale(1.2);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .liar-evidence-chip svg {
+        width: 82%;
+        height: 82%;
+        display: block;
+    }
+
+    .liar-evidence-chip.is-pulling {
+        transform: scale(1.26) translateY(-3px);
+        transition: transform 0.12s ease;
+    }
+
+    .liar-evidence-chip.is-used {
+        opacity: 0;
+        transform: scale(0.4);
+        transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .liar-chip-fan-rack {
+        position: absolute;
+        top: -15px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        z-index: 12;
+        padding: 2px;
+    }
+
+    .liar-chip-fan-rack .liar-evidence-chip {
+        margin-left: -13px;
+        transition: margin-left 0.2s ease, transform 0.2s ease;
+        pointer-events: auto;
+    }
+
+    .liar-chip-fan-rack .liar-evidence-chip:first-child {
+        margin-left: 0;
+    }
+
+    .liar-chip-fan-rack:hover .liar-evidence-chip,
+    .dossier-card.is-tally-inspected .liar-chip-fan-rack .liar-evidence-chip {
+        margin-left: 2px;
+    }
+
+    .liar-chip-fan-rack .liar-evidence-chip.just-dropped {
+        animation: liarChipBounceDrop 0.24s cubic-bezier(0.2, 1.4, 0.4, 1);
+    }
+
+    .liar-chip-fan-rack .liar-evidence-chip.stamp-jolt {
+        animation: liarChipStampJolt 0.3s ease;
+    }
+
+    @keyframes liarChipBounceDrop {
+        0% {
+            transform: translateY(-10px) scale(1.26);
+        }
+
+        100% {
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes liarChipStampJolt {
+
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+
+        40% {
+            transform: translateY(-9px) rotate(-10deg);
+        }
+    }
+
+    .liar-flying-chip {
+        position: fixed;
+        z-index: 9999;
+        pointer-events: none;
+    }
+
+    /* 표 누적에 따른 카드 가라앉기 + 기울기 (상대 단위) */
+    .dossier-card.tally-weight-1 {
+        transform: translateY(0.12rem) rotate(-0.8deg);
+        box-shadow: 0 3px 0 #382417;
+    }
+
+    .dossier-card.tally-weight-2 {
+        transform: translateY(0.24rem) rotate(1.1deg);
+        box-shadow: 0 2.5px 0 #382417;
+    }
+
+    .dossier-card.tally-weight-3 {
+        transform: translateY(0.38rem) rotate(-1.5deg);
+        box-shadow: 0 2px 0 #382417;
+    }
+
+    .dossier-card.tally-weight-4 {
+        transform: translateY(0.52rem) rotate(1.8deg);
+        box-shadow: 0 1px 0 #991B1B;
+        border-color: #B82925;
+    }
+
+    .dossier-card.tally-weight-5 {
+        transform: translateY(0.66rem) rotate(-2.1deg);
+        box-shadow: 0 1px 0 #7F1D1D;
+        border-color: #B82925;
+        background: #FFF3F0;
+    }
+
+    .dossier-card.is-tally-dimmed {
+        opacity: 0.44;
+        filter: saturate(0.55);
+    }
+
+    .dossier-card.is-tally-winner {
+        transform: translateY(-0.25rem);
+        border-color: #B82925;
+        border-width: 3px;
+        box-shadow: 0 7px 0 #7F1D1D;
+        z-index: 14;
+        opacity: 1;
+        filter: none;
+    }
+
+    .dossier-card.is-tally-tied {
+        border-color: #B67D1A;
+        border-width: 3px;
+        box-shadow: 0 5px 0 #92400E;
+        z-index: 14;
+        opacity: 1;
+        filter: none;
+    }
+
+    #liar-container .dossier-card.is-tally-inspected {
+        border-color: #B82925;
+        box-shadow: 0 0 0 2px #B82925, 0 5px 0 #7F1D1D;
+        opacity: 1;
+        filter: none;
+    }
+
+    #liar-container .dossier-card.is-tally-voter-highlight {
+        border-color: #D97706;
+        box-shadow: 0 0 0 3px #F59E0B, 0 4px 0 #92400E;
+        opacity: 1;
+        filter: none;
+    }
+
+    .liar-verdict-stamp {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 110%;
+        text-align: center;
+        transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+        padding: 8px 6px;
+        border: 4px solid #B82925;
+        border-radius: 8px;
+        background: rgba(253, 248, 238, 0.95);
+        color: #B82925;
+        font-size: clamp(18px, 2vw, 24px);
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+        z-index: 25;
+        pointer-events: none;
+        box-shadow: 0 4px 0 rgba(127, 29, 29, 0.35);
+        animation: liarVerdictSlam 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .liar-verdict-stamp.is-tie {
+        width: auto;
+        padding: 6px 14px;
+        border-color: #B67D1A;
+        color: #92400E;
+        font-size: clamp(14px, 1.5vw, 18px);
+    }
+
+    @keyframes liarVerdictSlam {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) rotate(-18deg) scale(2.6);
+        }
+
+        72% {
+            opacity: 1;
+            transform: translate(-50%, -50%) rotate(-10deg) scale(0.94);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+        }
+    }
+
+    .table-dossier-grid.liar-board-shake {
+        animation: liarBoardImpactShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes liarBoardImpactShake {
+
+        0%,
+        100% {
+            transform: translate3d(0, 0, 0);
+        }
+
+        18% {
+            transform: translate3d(-4px, 4px, 0);
+        }
+
+        36% {
+            transform: translate3d(4px, -3px, 0);
+        }
+
+        54% {
+            transform: translate3d(-3px, 2px, 0);
+        }
+
+        72% {
+            transform: translate3d(2px, -1px, 0);
+        }
+    }
+
+    /* ========================================================
+   결과창 전용 독립 오버레이 모달 (Style C 매닐라 서류철)
+   ======================================================== */
+    .liar-result-modal-layer {
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 10, 6, 0.84);
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+    }
+
+    .liar-result-shell {
+        position: relative;
+        max-width: 900px;
+        width: 100%;
+        margin-top: 24px;
+    }
+
+    .liar-result-folder-tab {
+        position: absolute;
+        bottom: calc(100% - 4px);
+        left: 0;
+        background: #E8D5B5;
+        border: 4px solid #382417;
+        border-bottom: none;
+        border-radius: 8px 12px 0 0;
+        padding: 5px 16px 7px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #991B1B;
+        letter-spacing: 0.04em;
+        z-index: 2;
+    }
+
+    #liar-container .liar-result-panel {
+        background: #E8D5B5;
+        color: #2C1810;
+        border: 4px solid #382417;
+        border-radius: 0 10px 10px 10px;
+        box-shadow: 0 10px 0 #1A0F08;
+        padding: 18px 20px;
+        box-sizing: border-box;
+        position: relative;
+        z-index: 1;
+    }
+
+    .liar-res-header,
+    .liar-res-headline-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 2px solid rgba(56, 36, 23, 0.25);
+    }
+
+    .liar-res-title-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    #liar-container .liar-result-msg {
+        color: #382417;
+        font-weight: 800;
+    }
+
+    .liar-res-key-stats {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .liar-key-stat-box {
+        background: #FFFDF8;
+        border: 2px solid #382417;
+        border-radius: 5px;
+        padding: 5px 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 78px;
+        box-shadow: 0 2px 0 #382417;
+    }
+
+    .liar-key-stat-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: rgba(44, 24, 16, 0.65);
+    }
+
+    .liar-key-stat-val {
+        font-size: 13.5px;
+        font-weight: 900;
+        color: #2C1810;
+    }
+
+    .liar-key-stat-val.reveal-liar {
+        color: #991B1B;
+    }
+
+    .liar-key-stat-val.reveal-word {
+        color: #15803D;
+    }
+
+    .liar-result-cards-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 10px;
+    }
+
+    .liar-result-player-box {
+        background: #FFFDF8;
+        border: 2px solid #382417;
+        border-radius: 6px;
+        padding: 10px;
+        box-shadow: 0 3px 0 #382417;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+    }
+
+    .liar-result-player-box.is-liar-card {
+        background: #FEF2F2;
+        border: 2.5px solid #991B1B;
+        box-shadow: 0 3px 0 #7F1D1D;
+    }
+
+    .liar-res-card-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .liar-res-card-avatar {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #EEDEC7;
+        border: 1.5px solid #382417;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .liar-res-card-avatar svg {
+        width: 34px;
+        height: 34px;
+        display: block;
+    }
+
+    .liar-res-card-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .liar-res-card-name-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+    }
+
+    .liar-res-card-name {
+        font-size: 13px;
+        font-weight: 900;
+        color: #2C1810;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .liar-card-role-tag {
+        font-size: 10.5px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 3px;
+        border: 1.5px solid;
+        flex-shrink: 0;
+    }
+
+    .liar-card-role-tag.citizen {
+        background: #DCFCE7;
+        border-color: #166534;
+        color: #166534;
+    }
+
+    .liar-card-role-tag.liar {
+        background: #FEE2E2;
+        border-color: #991B1B;
+        color: #991B1B;
+    }
+
+    .liar-res-card-speeches {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        border-top: 1px dashed rgba(56, 36, 23, 0.25);
+        padding-top: 6px;
+        min-height: 5.4rem;
+    }
+
+    .liar-res-card-speeches.is-single-lap {
+        min-height: 3.1rem;
+    }
+
+    .liar-result-scores-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .liar-next-round-btn {
+        background: #E85A2A;
+        color: #FFFDF8;
+        border: 2.5px solid #382417;
+        border-radius: 8px;
+        padding: 10px 34px;
+        font-size: 0.98rem;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+        cursor: pointer;
+        box-shadow: 0 4px 0 #382417;
+        transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .liar-next-round-btn:hover {
+        background: #D94E1F;
+    }
+
+    .liar-next-round-btn:active {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #382417;
+    }
+
+    .liar-res-speech-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 5px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #2C1810;
+        line-height: 1.35;
+    }
+
+    .res-idx {
+        background: #382417;
+        color: #FFFDF8;
+        font-size: 9.5px;
+        font-weight: 900;
+        padding: 1px 4px;
+        border-radius: 2px;
+        flex-shrink: 0;
+    }
+
+    .res-txt {
+        word-break: break-word;
+    }
+
+    .res-txt-empty {
+        color: #9A8470;
+        font-style: italic;
+        font-weight: 700;
+    }
+
+    .liar-res-vote-badge {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 28px;
+        margin-top: auto;
+        padding-top: 5px;
+        border-top: 1px dashed rgba(56, 36, 23, 0.2);
+    }
+
+    .res-vote-count {
+        background: #991B1B;
+        color: #FFFDF8;
+        font-size: 10.5px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 3px;
+        flex-shrink: 0;
+    }
+
+    .liar-res-vote-badge.is-zero .res-vote-count {
+        background: #8C6B4E;
+    }
+
+    .res-vote-zero {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #8C6B4E;
+    }
+
+    .res-voter-avatar-stack {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        overflow: hidden;
+        padding-left: 2px;
+    }
+
+    .res-voter-mini-chip {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #FFFDF8;
+        border: 2px solid #382417;
+        box-shadow: 0 1px 0 rgba(44, 24, 16, 0.35);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: -6px;
+        flex-shrink: 0;
+        overflow: hidden;
+        cursor: help;
+    }
+
+    .res-voter-mini-chip:first-child {
+        margin-left: 0;
+    }
+
+    .res-voter-mini-chip svg {
+        width: 100%;
+        height: 100%;
+    }
+
+    .liar-result-section {
+        background: #D9C39E;
+        border: 2px solid #382417;
+        border-radius: 6px;
+    }
+
+    .liar-result-sec-title {
+        font-size: 13px;
+        font-weight: 900;
+        color: #2C1810;
+    }
+
+    .liar-result-sec-sub {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: rgba(44, 24, 16, 0.72);
+    }
+
+    .liar-result-score-card {
+        background: #FFFDF8;
+        border: 1.5px solid #382417;
+        border-radius: 5px;
+        padding: 5px 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 2px 0 rgba(56, 36, 23, 0.25);
+    }
+
+    .liar-result-score-card svg {
+        width: 24px;
+        height: 24px;
+        display: block;
+    }
+
+    .liar-result-player-name {
+        font-size: 11.5px;
+        font-weight: 900;
+        color: #2C1810;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-bottom: 3px;
+    }
+
+    .liar-result-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        background: #E5D4B7;
+        border: 1.5px solid #382417;
+        display: inline-block;
+    }
+
+    .liar-result-dot.filled {
+        background: #991B1B;
+    }
+
+    .liar-result-btn {
+        background: #991B1B;
+        color: #FFFDF8;
+        border: 2px solid #2C1810;
+        border-radius: 6px;
+        padding: 9px 26px;
+        font-size: 14px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 3px 0 #450A0A;
+    }
+
+    .liar-result-btn:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #450A0A;
+    }
+
+    /* ========================================================
+   라이어 검거 & 최후의 추리 모달 (Style C 매닐라 서류철)
+   ======================================================== */
+    .liar-final-guess-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 10, 6, 0.78);
+        z-index: 9998;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+    }
+
+    .liar-final-card {
+        position: relative;
+        width: clamp(22rem, 38vw, 34rem);
+        max-width: 94vw;
+        background-color: #E8D5B5;
+        background-image: repeating-linear-gradient(180deg,
+                transparent 0 27px,
+                rgba(56, 36, 23, 0.08) 27px 28px);
+        border: 4px solid #382417;
+        border-radius: 0 10px 10px 10px;
+        box-shadow: 0 10px 0 #1A0F08;
+        padding: 22px 24px;
+        margin-top: 24px;
+        color: #2C1810;
+        text-align: center;
+        box-sizing: border-box;
+    }
+
+    .liar-final-tab {
+        position: absolute;
+        bottom: calc(100% - 4px);
+        left: -4px;
+        background: #E8D5B5;
+        border: 4px solid #382417;
+        border-bottom: none;
+        border-radius: 8px 12px 0 0;
+        padding: 4px 16px 6px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #991B1B;
+    }
+
+    .liar-final-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+        border-bottom: 2px dashed rgba(56, 36, 23, 0.3);
+    }
+
+    .liar-final-stamp {
+        background: #FEE2E2;
+        color: #991B1B;
+        border: 2px solid #991B1B;
+        border-radius: 4px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .liar-final-cat {
+        background: #FFFDF8;
+        border: 1.5px solid #382417;
+        border-radius: 4px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .liar-final-title {
+        margin: 0 0 8px;
+        font-size: 1.3rem;
+        font-weight: 900;
+        color: #2C1810;
+    }
+
+    .liar-final-desc {
+        margin: 0 0 16px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #382417;
+    }
+
+    .liar-final-input-row {
+        display: flex;
+        gap: 8px;
+    }
+
+    .liar-final-input {
+        flex: 1;
+        height: 44px;
+        background: #FFFDF8;
+        border: 2px solid #382417;
+        border-radius: 6px;
+        padding: 0 12px;
+        font-size: 1rem;
+        font-weight: 800;
+        color: #2C1810;
+        outline: none;
+    }
+
+    .liar-final-submit-btn {
+        height: 44px;
+        background: #991B1B;
+        color: #FFFDF8;
+        border: 2px solid #2C1810;
+        border-radius: 6px;
+        padding: 0 20px;
+        font-size: 0.95rem;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 3px 0 #450A0A;
+    }
+
+    .liar-final-submit-btn:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #450A0A;
+    }
+
+    .liar-live-typing-box {
+        background: #FFFDF8;
+        border: 2px solid #382417;
+        border-radius: 6px;
+        padding: 12px 14px;
+        box-shadow: 0 3px 0 rgba(56, 36, 23, 0.25);
+    }
+
+    .liar-live-typing-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 900;
+        color: rgba(44, 24, 16, 0.65);
+        margin-bottom: 6px;
+    }
+
+    .liar-live-typing-chars {
+        min-height: 32px;
+        font-size: 1.45rem;
+        font-weight: 900;
+        color: #991B1B;
+        letter-spacing: 3px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        word-break: break-all;
+    }
+
+    /* ================================================================
+   서류 순차 배치 & 페이즈 전환 스탬프 배너 (Style C)
+   ================================================================ */
+    @keyframes dossierDealIn {
+        0% {
+            opacity: 0;
+            transform: translateY(-26px) scale(1.06) rotate(-2.5deg);
+        }
+
+        70% {
+            opacity: 1;
+            transform: translateY(3px) scale(0.99) rotate(0.4deg);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1) rotate(0deg);
+        }
+    }
+
+    .dossier-card.is-dealing {
+        opacity: 0;
+        animation: dossierDealIn 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--deal-delay, 0ms) both;
+    }
+
+    .liar-board-tie-stamp {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+        padding: clamp(16px, 2.4vh, 26px) clamp(32px, 4.5vw, 56px);
+        border: 7px solid #B67D1A;
+        border-radius: 14px;
+        background: rgba(253, 248, 238, 0.97);
+        color: #92400E;
+        font-size: clamp(30px, 4.2vw, 52px);
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+        z-index: 35;
+        pointer-events: none;
+        box-shadow: 0 8px 0 rgba(146, 64, 14, 0.4);
+        animation: liarBoardTieSlam 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes liarBoardTieSlam {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) rotate(-14deg) scale(2.4);
+        }
+
+        72% {
+            opacity: 1;
+            transform: translate(-50%, -50%) rotate(-6deg) scale(0.95);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+        }
+    }
+
+    .liar-identity-reveal-tag {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 112%;
+        text-align: center;
+        transform: translate(-50%, -50%) rotate(-6deg);
+        padding: 10px 8px;
+        border-radius: 8px;
+        border: 4px solid #2C1810;
+        font-size: clamp(15px, 1.7vw, 20px);
+        font-weight: 900;
+        white-space: nowrap;
+        z-index: 28;
+        box-shadow: 0 5px 0 #2C1810;
+        animation: liarVerdictSlam 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .liar-identity-reveal-tag.is-citizen {
+        background: #EFF6FF;
+        color: #1D4ED8;
+        border-color: #1D4ED8;
+    }
+
+    .liar-identity-reveal-tag.is-liar {
+        background: #FEF2F2;
+        color: #B82925;
+        border-color: #B82925;
+    }
+
+    @keyframes liarCharDrop {
+        0% {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes phaseStampPop {
+        0% {
+            opacity: 0;
+            transform: translateY(-10px) scale(0.92);
+        }
+
+        18% {
+            opacity: 1;
+            transform: translateY(0) scale(1.02);
+        }
+
+        82% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        100% {
+            opacity: 0;
+            transform: translateY(6px) scale(0.97);
+        }
+    }
+
+    .liar-phase-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        background: rgba(27, 18, 12, 0.38);
+    }
+
+    .liar-phase-overlay.is-active {
+        display: flex;
+    }
+
+    .liar-diag-wrapper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 0 24px;
+    }
+
+    .liar-diag-rail {
+        display: none;
+    }
+
+    .liar-diag-drift {
+        display: flex;
+        justify-content: center;
+    }
+
+    .liar-diag-content {
+        --phase-accent: #C25918;
+        min-width: clamp(18rem, 36vw, 28rem);
+        background: #FDF8EC;
+        border: 3px solid var(--liar-ink);
+        border-top: 10px solid var(--phase-accent);
+        border-radius: 10px;
+        padding: 18px 30px 20px;
+        box-shadow: 0 7px 0 var(--liar-ink);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        text-align: center;
+    }
+
+    .liar-phase-overlay.is-active .liar-diag-content {
+        animation: phaseStampPop 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .liar-strip-badge {
+        display: inline-block;
+        background: var(--phase-accent);
+        color: #FFFDF8;
+        font-size: 11.5px;
+        font-weight: 900;
+        letter-spacing: 1.5px;
+        padding: 3px 10px;
+        border-radius: 4px;
+        border: 1.5px solid var(--liar-ink);
+    }
+
+    .liar-strip-title {
+        font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+        font-weight: 900;
+        color: var(--liar-ink);
+        letter-spacing: -0.02em;
+    }
+
+    /* ==================== 정보 위계 보정 ==================== */
+    .card-meta-badges,
+    .dossier-telemetry-row {
+        color: #7A5E4B;
+    }
+
+    /* ==================== 진술 등재 잉크 인쇄 연출 ==================== */
+    .speech-line.is-just-recorded {
+        animation: liarInkRecord 0.24s ease-out;
+    }
+
+    @keyframes liarInkRecord {
+        0% {
+            opacity: 0.2;
+            transform: scale(0.985);
+        }
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+}
+
+/* ======================================================================
+   라이어 전용 기밀 수사 종결 결과 모달 (#result-modal.modal-mode-liar)
+   ====================================================================== */
+#result-modal.modal-mode-liar .result-modal-box {
+    background: #FAF3E3;
+    border: 3px solid #2C1810;
+    border-radius: 16px;
+    box-shadow: 0 6px 0 #2C1810, 0 22px 48px rgba(20, 12, 6, 0.55);
+    color: #2C1810;
+}
+
+#result-modal.modal-mode-liar .result-modal-header {
+    border-top: 2px solid #2C1810;
+    border-bottom: 2px dashed rgba(44, 24, 16, 0.25);
+    padding: 10px 0 12px;
+    margin-bottom: 16px;
+    position: relative;
+}
+
+#result-modal.modal-mode-liar .result-modal-header::before {
+    content: '사건 종결';
+    position: absolute;
+    left: 0;
+    top: 10px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #C83E2B;
+    border: 2px solid #C83E2B;
+    border-radius: 5px;
+    padding: 2px 7px;
+    letter-spacing: 0.04em;
+    transform: rotate(-5deg);
+}
+
+#result-modal.modal-mode-liar .result-modal-title {
+    font-weight: 900;
+    color: #2C1810;
+    letter-spacing: -0.02em;
+}
+
+#result-modal.modal-mode-liar .rule-info-wrap {
+    top: 34px;
+    right: 26px;
+}
+
+#result-modal.modal-mode-liar .btn-rule-info {
+    background: #F3E7CE;
+    border: 2px solid #2C1810;
+    color: #2C1810;
+    box-shadow: 0 2px 0 #2C1810;
+}
+
+#result-modal.modal-mode-liar .btn-rule-info:hover,
+#result-modal.modal-mode-liar .btn-rule-info.active {
+    background: #E5A93B;
+    color: #2C1810;
+    border-color: #2C1810;
+    box-shadow: 0 2px 0 #2C1810;
+}
+
+body #result-modal.modal-mode-liar .winner-avatar-circle {
+    background: #FFFDF8;
+    border: 3px solid #2C1810;
+    box-shadow: 0 4px 0 #2C1810;
+}
+
+#result-modal.modal-mode-liar .winner-label {
+    background: #C83E2B;
+    color: #FFFDF8;
+    border: 1.5px solid #2C1810;
+    font-weight: 900;
+    border-radius: 5px;
+}
+
+#result-modal.modal-mode-liar .winner-name {
+    font-weight: 900;
+    color: #2C1810;
+}
+
+#result-modal.modal-mode-liar .result-tab-bar {
+    background: #EFE2C8;
+    border: 2px solid #2C1810;
+    border-radius: 8px;
+    padding: 3px;
+}
+
+#result-modal.modal-mode-liar .result-tab-btn {
+    border-radius: 6px;
+    color: #6B4F3B;
+    font-weight: 800;
+}
+
+#result-modal.modal-mode-liar .result-tab-btn.active {
+    background: #2C1810;
+    color: #FAF3E3;
+    box-shadow: none;
+}
+
+#result-modal.modal-mode-liar .stats-table-wrap {
+    background: #FFFDF8;
+    border: 2px solid #2C1810;
+    border-radius: 12px;
+    max-height: 320px;
+}
+
+#result-modal.modal-mode-liar .stats-table {
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+
+#result-modal.modal-mode-liar .stats-table th {
+    background: #EFE2C8;
+    color: #2C1810;
+    font-weight: 900;
+    border-bottom: 2px solid #2C1810;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+#result-modal.modal-mode-liar .stats-table tbody tr {
+    background: #FFFDF8;
+}
+
+#result-modal.modal-mode-liar .stats-table tbody tr.row-winner {
+    background: #FFF4D4;
+}
+
+#result-modal.modal-mode-liar .stats-table td {
+    color: #2C1810;
+    border-bottom: 1px solid rgba(44, 24, 16, 0.14);
+}
+
+#result-modal.modal-mode-liar .stats-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+#result-modal.modal-mode-liar .stats-table td:last-child {
+    color: #6B4F3B;
+}
+
+#result-modal.modal-mode-liar .rank-badge {
+    background: #EFE2C8;
+    color: #2C1810;
+    border: 1.5px solid #2C1810;
+    border-radius: 5px;
+    font-weight: 900;
+}
+
+#result-modal.modal-mode-liar .rank-badge.rank-gold {
+    background: #E5A93B;
+    color: #2C1810;
+}
+
+#result-modal.modal-mode-liar .player-name-text {
+    color: #2C1810;
+    font-weight: 800;
+}
+
+#result-modal.modal-mode-liar .badge-me {
+    background: #2C1810;
+    color: #FAF3E3;
+    font-size: 0.62rem;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+#result-modal.modal-mode-liar .stat-value {
+    font-size: 0.95rem;
+    font-weight: 900;
+    color: #B93829;
+}
+
+#result-modal.modal-mode-liar .history-card {
+    background: #FFFDF8;
+    border: 2px solid #2C1810;
+    border-radius: 10px;
+    box-shadow: 0 3px 0 #D5C3AA;
+    color: #2C1810;
+}
+
+#result-modal.modal-mode-liar #close-result-btn {
+    width: 100%;
+    max-width: none;
+    height: 46px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #E5A93B;
+    color: #2C1810;
+    border: 2.5px solid #2C1810;
+    border-radius: 8px;
+    font-size: 0.96rem;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 4px 0 #2C1810;
+    transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+}
+
+#result-modal.modal-mode-liar #close-result-btn:hover {
+    background: #F2BA4E;
+}
+
+#result-modal.modal-mode-liar #close-result-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #2C1810;
+}
+
+#result-modal.modal-mode-liar .rule-popover {
+    background: #FFFDF8;
+    border: 2.5px solid #2C1810;
+    border-radius: 12px;
+    box-shadow: 0 5px 0 #2C1810;
+    color: #2C1810;
+}
+
+#result-modal.modal-mode-liar .rule-popover-title {
+    color: #2C1810;
+    border-bottom: 1.5px dashed rgba(44, 24, 16, 0.2);
+    font-size: 0.9rem;
+    font-weight: 900;
+}
+
+#result-modal.modal-mode-liar .rule-popover-title i {
+    color: #C83E2B;
+}
+
+#result-modal.modal-mode-liar .rule-popover-list li {
+    color: #4A3123;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+#result-modal.modal-mode-liar .rule-popover-list li span.step-num {
+    background: #E5A93B;
+    color: #2C1810;
+    border: 1.5px solid #2C1810;
+    font-weight: 900;
+}
+
+/* =========================================================
+   체포 정체 공개 클로즈업 오버레이 & 최후 추리 판정 연출
+   ========================================================= */
+.liar-arrest-reveal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 45;
+    background: rgba(21, 13, 9, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: auto;
+}
+
+.liar-arrest-reveal-overlay.is-visible {
+    opacity: 1;
+}
+
+.liar-reveal-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 2.5vw, 28px);
+    width: 100%;
+    max-width: min(94vw, 680px);
+}
+
+/* 시작 출입증(.liar-entry-pass) 디자인을 그대로 사용한 체포 정체 공개 카드 */
+.liar-reveal-pass {
+    width: clamp(190px, 24vw, 300px);
+    max-height: 66vh;
+    aspect-ratio: 3 / 4.4;
+    flex-shrink: 1;
+    opacity: 0;
+    transform: scale(0.76) translateY(20px);
+    transition:
+        transform 0.45s cubic-bezier(0.2, 1.12, 0.35, 1),
+        opacity 0.26s ease,
+        background-color 0.3s ease,
+        width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+        margin 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liar-reveal-pass.is-focus {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+}
+
+.liar-reveal-pass.is-collapsed {
+    width: 0;
+    margin-left: calc(clamp(12px, 2.5vw, 28px) * -1);
+    border-width: 0;
+    box-shadow: none;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.liar-reveal-pass .liar-pass-header-meta .is-arrested-txt {
+    color: #F2B830;
+}
+
+.liar-reveal-pass.is-recoil,
+.liar-final-card.is-recoil {
+    animation: liarStampHit 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes liarStampHit {
+    0%   { transform: scale(1) translateY(0); }
+    30%  { transform: scale(0.955) translateY(5px); }
+    100% { transform: scale(1) translateY(0); }
+}
+
+.liar-reveal-seal {
+    position: absolute;
+    z-index: 2;
+    right: 7%;
+    bottom: 6%;
+    width: 44%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    border: 4px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(1.18rem, 1.75vw, 1.55rem);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(2.1) rotate(-18deg);
+    transition:
+        opacity 0.14s ease,
+        transform 0.28s cubic-bezier(0.18, 1.35, 0.35, 1);
+}
+
+.liar-reveal-seal::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 1.5px dashed currentColor;
+    opacity: 0.7;
+}
+
+.liar-reveal-pass.is-stamped .liar-reveal-seal {
+    opacity: 0.94;
+    transform: scale(1) rotate(-10deg);
+}
+
+.liar-reveal-seal.liar {
+    color: #C8322B;
+    border-color: #C8322B;
+    background: rgba(252, 233, 232, 0.9);
+}
+
+.liar-reveal-seal.citizen {
+    color: #2B7A4B;
+    border-color: #2B7A4B;
+    background: rgba(231, 245, 236, 0.9);
+}
+
+/* 최후 추리 모달 판정 연출 (배경색 유지 + VS 비교 대조 박스) */
+.liar-final-result-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.liar-final-compare-box {
+    background: #FAF3E3;
+    border: 2px solid #2C1810;
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 3px 0 #2C1810;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.liar-final-compare-box.is-real {
+    background: #FFFDF7;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.34s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liar-final-card.step-reveal .liar-final-compare-box.is-real {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.liar-final-vs-badge {
+    align-self: center;
+    background: #2C1810;
+    color: #FAF3E3;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    padding: 5px 8px;
+    border-radius: 6px;
+}
+
+.liar-final-sub-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #6E5447;
+}
+
+.liar-final-word-val {
+    font-size: clamp(1.12rem, 2vw, 1.44rem);
+    font-weight: 900;
+    color: #2C1810;
+    letter-spacing: -0.02em;
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    word-break: keep-all;
+}
+
+.liar-final-word-val.is-strike-ready::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    top: 52%;
+    height: 3.5px;
+    background: #C8322B;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liar-final-card.step-verdict .liar-final-word-val.is-strike-ready::after {
+    transform: scaleX(1);
+}
+
+.liar-final-card.step-verdict.verdict-liar #final-real-word-val {
+    color: #C8322B;
+}
+
+.liar-final-verdict-seal {
+    position: absolute;
+    right: 20px;
+    bottom: 18px;
+    padding: 6px 12px;
+    border: 3px solid transparent;
+    border-radius: 8px;
+    font-size: 0.94rem;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    opacity: 0;
+    transform: scale(1.9) rotate(-14deg);
+    transition:
+        opacity 0.15s ease,
+        transform 0.28s cubic-bezier(0.18, 1.35, 0.35, 1);
+}
+
+.liar-final-card.step-verdict .liar-final-verdict-seal {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+}
+
+.liar-final-verdict-seal.win-liar {
+    color: #C8322B;
+    border-color: #C8322B;
+    background: rgba(252, 233, 232, 0.94);
+}
+
+.liar-final-verdict-seal.win-citizen {
+    color: #2B7A4B;
+    border-color: #2B7A4B;
+    background: rgba(231, 245, 236, 0.94);
+}
+
+.liar-key-stat-val.reveal-citizen {
+    color: #2B7A4B;
+}
+
+/* ========================================================
+   라이어 게임 최종 승리 연출: 신문 호외 1면 (#liar-victory-overlay)
+   ======================================================== */
+#liar-victory-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9600;
+    background: radial-gradient(circle at 50% 50%, rgba(52, 33, 23, 0.88) 0%, rgba(20, 13, 9, 0.94) 78%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    overflow: hidden;
+}
+
+@keyframes liarNpFlash {
+    0% { opacity: 0.95; }
+    100% { opacity: 0; }
+}
+
+.liar-np-flash {
+    position: absolute;
+    inset: 0;
+    background: #fffdf7;
+    z-index: 5;
+    pointer-events: none;
+    animation: liarNpFlash 0.42s ease-out forwards;
+}
+
+@keyframes liarNpSpinIn {
+    0% { opacity: 0; transform: scale(0.16) rotate(-540deg); }
+    68% { opacity: 1; transform: scale(1.04) rotate(2deg); }
+    100% { opacity: 1; transform: scale(1) rotate(-1.2deg); }
+}
+
+.liar-np-sheet {
+    width: min(92vw, 44rem);
+    background-color: #ece3ce;
+    background-image: repeating-linear-gradient(
+        0deg,
+        rgba(36, 27, 21, 0.025) 0px,
+        rgba(36, 27, 21, 0.025) 1px,
+        transparent 1px,
+        transparent 4px
+    );
+    color: #241b15;
+    border: 3px solid #241b15;
+    border-radius: 2px;
+    box-shadow: 0 12px 0 #0b0604;
+    padding: 0.95rem 1.3rem 1.1rem;
+    position: relative;
+    z-index: 2;
+    animation: liarNpSpinIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.liar-np-masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 4px double #241b15;
+    padding-bottom: 0.35rem;
+}
+
+.liar-np-title {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: clamp(1.15rem, 2.5vw, 1.6rem);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+}
+
+.liar-np-extra-badge {
+    background: #b91c1c;
+    color: #fdfaf2;
+    font-size: 0.78rem;
+    font-weight: 900;
+    padding: 3px 9px;
+    border: 1.5px solid #241b15;
+}
+
+.liar-np-meta-bar {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 0.25rem 0;
+    border-bottom: 1.5px solid #241b15;
+    color: #4a3a2e;
+    letter-spacing: 0.04em;
+}
+
+.liar-np-headline {
+    margin: 0.55rem 0 0.6rem;
+    font-size: clamp(1.2rem, 2.4vw, 1.7rem);
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    border-bottom: 2px solid #241b15;
+    padding-bottom: 0.48rem;
+}
+
+.liar-np-columns {
+    display: grid;
+    grid-template-columns: 10rem 1fr 0.78fr;
+    gap: 0.85rem;
+    align-items: start;
+}
+
+@media (max-width: 720px) {
+    .liar-np-columns {
+        grid-template-columns: 1fr;
+    }
+    .liar-np-main-article,
+    .liar-np-side-col {
+        border-left: none;
+        padding-left: 0;
+    }
+}
+
+.liar-np-photo-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+.liar-np-photo-frame {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: #dcd1b8;
+    border: 2px solid #241b15;
+    padding: 0.45rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@keyframes liarNpDevelop {
+    0%, 48% { filter: grayscale(1) contrast(1.15); }
+    100% { filter: grayscale(0) contrast(1); }
+}
+
+.liar-np-photo-frame svg {
+    width: 100%;
+    height: 100%;
+    animation: liarNpDevelop 1.05s ease-out forwards;
+}
+
+.liar-np-caption {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #4a3a2e;
+    line-height: 1.35;
+    border-bottom: 1px solid rgba(36, 27, 21, 0.35);
+    padding-bottom: 0.25rem;
+}
+
+.liar-np-main-article {
+    border-left: 1px solid rgba(36, 27, 21, 0.35);
+    padding-left: 0.8rem;
+}
+
+.liar-np-subhead {
+    font-size: 0.96rem;
+    font-weight: 900;
+    margin: 0 0 0.38rem;
+    line-height: 1.25;
+}
+
+.liar-np-lead {
+    margin: 0 0 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.5;
+    color: #362920;
+    text-align: justify;
+}
+
+.liar-np-side-col {
+    border-left: 1px solid rgba(36, 27, 21, 0.35);
+    padding-left: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.liar-np-side-box {
+    background: rgba(36, 27, 21, 0.06);
+    border: 1.5px solid #241b15;
+    padding: 0.48rem 0.58rem;
+}
+
+.liar-np-side-box h4 {
+    margin: 0 0 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 900;
+    border-bottom: 1px solid #241b15;
+    padding-bottom: 0.18rem;
+}
+
+.liar-np-side-box p {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.45;
+    color: #362920;
+}
+
+@keyframes liarNpStampSlam {
+    0%, 58% { opacity: 0; transform: rotate(-18deg) scale(2.3); }
+    82% { opacity: 1; transform: rotate(-9deg) scale(0.94); }
+    100% { opacity: 1; transform: rotate(-9deg) scale(1); }
+}
+
+.liar-np-stamp {
+    position: absolute;
+    right: 1.15rem;
+    bottom: 0.85rem;
+    border: 3.5px solid #b91c1c;
+    color: #b91c1c;
+    background: rgba(236, 227, 206, 0.94);
+    font-size: 0.98rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    padding: 0.24rem 0.72rem;
+    border-radius: 4px;
+    animation: liarNpStampSlam 1.2s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}

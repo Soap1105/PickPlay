@@ -1,14 +1,43 @@
 const fs = require('fs');
 const path = require('path');
 
-// 정적 카테고리/단어 DB를 메모리에 로드
+// 정적 카테고리/단어 DB를 메모리에 로드 및 O(1) 조회용 Map 인덱싱
+const normalizeBombKey = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+
+function buildBombCategoryIndex(rawList) {
+    return (Array.isArray(rawList) ? rawList : []).map(item => {
+        const cleanWords = Array.isArray(item.words)
+            ? item.words.filter(w => typeof w === 'string' && !w.startsWith('//'))
+            : [];
+        const wordMap = new Map();
+        for (const w of cleanWords) {
+            const key = normalizeBombKey(w);
+            if (key && !wordMap.has(key)) {
+                wordMap.set(key, w);
+            }
+        }
+        // aliases: { "별칭": "대표어" } 구조 지원 (기존 데이터 없으면 빈 상태로 통과)
+        if (item.aliases && typeof item.aliases === 'object') {
+            for (const [alias, canonical] of Object.entries(item.aliases)) {
+                const aKey = normalizeBombKey(alias);
+                const cKey = normalizeBombKey(canonical);
+                const resolved = wordMap.get(cKey) || canonical;
+                if (aKey && resolved && !wordMap.has(aKey)) {
+                    wordMap.set(aKey, resolved);
+                }
+            }
+        }
+        return { ...item, words: cleanWords, wordMap };
+    });
+}
+
 let bombWordsData = [];
 try {
     const dataPath = path.join(__dirname, '../data/bombWords.json');
-    bombWordsData = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    bombWordsData = buildBombCategoryIndex(JSON.parse(fs.readFileSync(dataPath, 'utf8')));
 } catch (error) {
     console.error("bombWords.json 로드 오류.", error);
-    bombWordsData = [{ category: '기본 과일', words: ['사과', '바나나', '포도'] }];
+    bombWordsData = buildBombCategoryIndex([{ category: '기본 과일', words: ['사과', '바나나', '포도'] }]);
 }
 
 // 폭탄 길이 프리셋: 첫 라운드 범위와 하한(초). 라운드마다 BOMB_TIMER_DECAY 비율로 감소
@@ -29,9 +58,9 @@ function computeBombDuration(range, round) {
     return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
-// 5인 이상: 3, 6, 9, 12R 및 13R+ 상시 슈퍼 폭탄 (하트 -2). 2~4인은 항상 일반 폭탄
-function getSuperBombInfo(initialCount, roundCount) {
-    if ((initialCount || 0) < BOMB_SUPER_MIN_PLAYERS) {
+// 5인 이상 & 하트 2개 이상: 3, 6, 9, 12R 및 13R+ 상시 슈퍼 폭탄 (하트 -2). 2~4인 또는 하트 1개는 항상 일반 폭탄
+function getSuperBombInfo(initialCount, roundCount, maxHearts = 3) {
+    if ((initialCount || 0) < BOMB_SUPER_MIN_PLAYERS || (maxHearts || 0) <= 1) {
         return { isSuper: false, isIntro: false, damage: 1 };
     }
     if (roundCount >= 13) {
@@ -45,6 +74,16 @@ function getSuperBombInfo(initialCount, roundCount) {
 
 module.exports = (io, socket, gameRooms) => {
     
+    function computeBombPhase(bg) {
+        if (!bg) return 'normal';
+        const t = typeof bg.timeLeft === 'number' ? bg.timeLeft : 30;
+        const red = bg.redThreshold || 4;
+        const fast = bg.fastThreshold || 10;
+        if (t <= red) return 'danger';
+        if (t <= fast) return 'fast';
+        return 'normal';
+    }
+
     // 타이머 헬퍼 함수
     function startBombTimer(roomId, durationSec) {
         const room = gameRooms[roomId];
@@ -55,12 +94,15 @@ module.exports = (io, socket, gameRooms) => {
         room.bombGame.maxTime = durationSec;
         room.bombGame.timeLeft = durationSec;
         room.bombGame.passHoldUntil = 0;
-        
-        io.to(roomId).emit('bomb timer tick', { 
-            timeLeft: room.bombGame.timeLeft,
-            maxTime: room.bombGame.maxTime,
-            showTimer: room.bombGameConfig.showTimer
-        });
+
+        const initialPhase = computeBombPhase(room.bombGame);
+        room.bombGame.lastSentPhase = initialPhase;
+
+        if (initialPhase !== 'normal') {
+            io.to(roomId).emit('bomb timer tick', {
+                phase: initialPhase
+            });
+        }
 
         room.bombGame.timerInterval = setInterval(() => {
             const currentRoom = gameRooms[roomId];
@@ -80,11 +122,14 @@ module.exports = (io, socket, gameRooms) => {
             room.bombGame.timeLeft--;
             
             if (room.bombGame.timeLeft > 0) {
-                io.to(roomId).emit('bomb timer tick', { 
-                    timeLeft: room.bombGame.timeLeft,
-                    maxTime: room.bombGame.maxTime || durationSec,
-                    showTimer: room.bombGameConfig.showTimer
-                });
+                const currentPhase = computeBombPhase(room.bombGame);
+                if (currentPhase !== room.bombGame.lastSentPhase) {
+                    // 박동 단계(normal -> fast -> danger)가 바뀔 때만 위상 패킷 전송
+                    room.bombGame.lastSentPhase = currentPhase;
+                    io.to(roomId).emit('bomb timer tick', {
+                        phase: currentPhase
+                    });
+                }
             } else {
                 // 정확히 0이 되는 시점에 한 번만 실행되도록 보장
                 clearBombTimer(roomId);
@@ -131,7 +176,7 @@ module.exports = (io, socket, gameRooms) => {
         
         const curRound = room.bombGame.roundCount || 1;
         // 하트 차감 (슈퍼 폭탄 라운드에는 2개)
-        const superInfo = getSuperBombInfo(room.bombGame.initialPlayerCount, curRound);
+        const superInfo = getSuperBombInfo(room.bombGame.initialPlayerCount, curRound, room.bombGameConfig.maxHearts);
         const damage = superInfo.damage;
         if (room.bombGame.hearts[loserId] > 0) {
             const actualDamage = Math.min(damage, room.bombGame.hearts[loserId]);
@@ -270,6 +315,10 @@ module.exports = (io, socket, gameRooms) => {
     socket.on('setup bomb game', (data) => {
         const room = gameRooms[socket.roomId];
         if (!room || room.hostId !== socket.id) return;
+        if (room.status !== 'WAITING') {
+            socket.emit('action failed', '이미 게임이 진행 중입니다.');
+            return;
+        }
 
         room.explodeBombRef = explodeBomb;
         room.startNewRoundRef = startNewRound;
@@ -292,7 +341,6 @@ module.exports = (io, socket, gameRooms) => {
         // 설정 저장
         room.bombGameConfig = {
             maxHearts: parseInt(data.hearts) || 3,
-            showTimer: data.showTimer !== undefined ? data.showTimer : true,
             timerRange: data.timerRange || 'medium',
             selectedCategories: data.selectedCategories || []
         };
@@ -356,8 +404,8 @@ module.exports = (io, socket, gameRooms) => {
         // 카테고리 랜덤 선택
         const pickedObj = targetPool[Math.floor(Math.random() * targetPool.length)];
         room.bombGame.category = pickedObj.category;
-        // '//'로 시작하는 주석용 단어 제외
-        room.bombGame.wordPool = pickedObj.words.filter(w => !w.startsWith('//'));
+        room.bombGame.wordPool = pickedObj.words;
+        room.bombGame.wordMap = pickedObj.wordMap;
 
         // 첫 턴 무작위 선택
         room.bombGame.currentTurnId = players[Math.floor(Math.random() * players.length)];
@@ -365,13 +413,16 @@ module.exports = (io, socket, gameRooms) => {
 
         const round = room.bombGame.roundCount || 1;
         const randomDuration = computeBombDuration(room.bombGameConfig.timerRange, round);
-        const superInfo = getSuperBombInfo(room.bombGame.initialPlayerCount, round);
+        const superInfo = getSuperBombInfo(room.bombGame.initialPlayerCount, round, room.bombGameConfig.maxHearts);
         room.bombGame.isSuperBomb = superInfo.isSuper;
 
         console.log(`[Bomb] Round ${round} started. Range: ${room.bombGameConfig.timerRange}. Duration: ${randomDuration}s. SuperBomb: ${superInfo.isSuper} (intro: ${superInfo.isIntro})`);
 
         room.bombGame.maxTime = randomDuration;
         room.bombGame.timeLeft = randomDuration;
+        room.bombGame.fastThreshold = Math.floor(Math.random() * 5) + 10;
+        room.bombGame.redThreshold = Math.floor(Math.random() * 4) + 4;
+        room.bombGame.lastSentPhase = 'normal';
 
         // 생존자 수에 따른 록온+곡사포 연출 지속 시간 계산 (1R 및 6인 이상: 3.6초 / 4~5인: 3.0초 / 2~3인: 2.4초)
         let rouletteDuration = 3600;
@@ -388,13 +439,11 @@ module.exports = (io, socket, gameRooms) => {
         io.to(roomId).emit('bomb round started', {
             category: room.bombGame.category,
             currentTurnId: room.bombGame.currentTurnId,
-            showTimer: room.bombGameConfig.showTimer,
             roundCount: round,
             isSuperBomb: superInfo.isSuper,
             isSuperIntro: superInfo.isIntro,
             rouletteDuration: rouletteDuration,
-            maxTime: randomDuration,
-            timeLeft: randomDuration,
+            phase: 'normal',
             hearts: room.bombGame.hearts,
             maxHearts: room.bombGameConfig.maxHearts
         });
@@ -431,12 +480,14 @@ module.exports = (io, socket, gameRooms) => {
 
     // 실시간 타이핑 중계 (방식 A: 관전 연출용이므로 카운트다운 락에 의해 패킷이 드랍되지 않도록 완화)
     socket.on('bomb typing', (rawText) => {
+        const { isRateLimited, sanitizePlainText } = require('./utils');
+        if (isRateLimited(socket, 'bomb_typing', 50)) return;
         const room = gameRooms[socket.roomId];
         if (!room || room.status !== 'playing' || !room.bombGame) return;
         // 현재 차례가 아닌 유저의 스팸만 차단
         if (room.bombGame.currentTurnId !== socket.id) return;
 
-        const cleanText = String(rawText || '').slice(0, 15);
+        const cleanText = sanitizePlainText(rawText, 20);
         socket.to(socket.roomId).emit('bomb typing update', {
             playerId: socket.id,
             text: cleanText
@@ -445,6 +496,8 @@ module.exports = (io, socket, gameRooms) => {
 
     // 단어 제출
     socket.on('submit bomb word', (input) => {
+        const { isRateLimited, sanitizePlainText } = require('./utils');
+        if (isRateLimited(socket, 'bomb_submit', 120)) return;
         const room = gameRooms[socket.roomId];
         if (!room || room.status !== 'playing' || !room.bombGame) return;
         if (room.bombGame.isCountingDown) return;
@@ -452,14 +505,14 @@ module.exports = (io, socket, gameRooms) => {
         if (room.bombGame.wordsExhausted) return;
         if (room.bombGame.currentTurnId !== socket.id) return;
 
-        const word = String(input || '').trim();
+        const word = sanitizePlainText(input, 20);
 
-        const normalizedInput = word.replace(/\s+/g, '').toLowerCase();
-        
-        // 정답 여부 확인 (DB의 단어들도 공백 제거 후 비교)
-        const matchedWord = room.bombGame.wordPool.find(w => 
-            w.replace(/\s+/g, '').toLowerCase() === normalizedInput
-        );
+        const normalizedInput = normalizeBombKey(word);
+
+        // O(1) Map 기반 정답 및 대표어 조회
+        const matchedWord = room.bombGame.wordMap
+            ? room.bombGame.wordMap.get(normalizedInput)
+            : room.bombGame.wordPool.find(w => normalizeBombKey(w) === normalizedInput);
 
         if (!matchedWord) {
             socket.emit('bomb invalid word', '해당 주제의 단어 리스트에 없습니다.');
@@ -584,6 +637,8 @@ function buildBombRecoveryData(room, socketId) {
     const bg = room.bombGame;
     const cfg = room.bombGameConfig || {};
     const currentTurnPlayer = bg.currentTurnId ? room.players[bg.currentTurnId] : null;
+    const t = typeof bg.timeLeft === 'number' ? bg.timeLeft : 30;
+    const phase = (t <= (bg.redThreshold || 4)) ? 'danger' : ((t <= (bg.fastThreshold || 10)) ? 'fast' : 'normal');
 
     return {
         status: room.status,
@@ -593,9 +648,7 @@ function buildBombRecoveryData(room, socketId) {
         isMyTurn: (bg.currentTurnId === socketId),
         hearts: bg.hearts || {},
         maxHearts: cfg.maxHearts || 3,
-        showTimer: cfg.showTimer !== undefined ? cfg.showTimer : true,
-        timeLeft: bg.timeLeft || 0,
-        maxTime: bg.maxTime || 30,
+        phase: phase,
         usedWords: bg.usedWords || [],
         roundCount: bg.roundCount || 1,
         isSuperBomb: !!bg.isSuperBomb,
@@ -681,5 +734,29 @@ function handleBombPlayerDisconnect(io, gameRooms, roomId, leavingSocketId, leav
     }
 }
 
+function clearBombTimers(room) {
+    if (!room) return;
+    if (room.bombGame) {
+        if (room.bombGame.startDelayTimeout) {
+            clearTimeout(room.bombGame.startDelayTimeout);
+            room.bombGame.startDelayTimeout = null;
+        }
+        if (room.bombGame.timerInterval) {
+            clearInterval(room.bombGame.timerInterval);
+            room.bombGame.timerInterval = null;
+        }
+        if (room.bombGame.turnTimeout) {
+            clearTimeout(room.bombGame.turnTimeout);
+            room.bombGame.turnTimeout = null;
+        }
+    }
+    if (room.nextRoundTimeout) {
+        clearTimeout(room.nextRoundTimeout);
+        clearInterval(room.nextRoundTimeout);
+        room.nextRoundTimeout = null;
+    }
+}
+
 module.exports.buildBombRecoveryData = buildBombRecoveryData;
 module.exports.handleBombPlayerDisconnect = handleBombPlayerDisconnect;
+module.exports.clearBombTimers = clearBombTimers;

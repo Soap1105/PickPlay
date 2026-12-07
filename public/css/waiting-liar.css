@@ -1,0 +1,736 @@
+@layer waiting {
+/* ======================================================================
+   PickPlay 스타일 C: 라이어 수사본부 대기방 테마 (waiting-liar.css)
+   컨셉: 형사 취조실 & 수사 서류철 클립보드 (Dossier & Mugshot Slots)
+   스코핑: body.lobby-theme-liar, body.stage-waiting.lobby-theme-liar
+   ====================================================================== */
+
+:root {
+    --liar-ink: #382417;
+    --liar-desk-bg: #1b120c;
+    --liar-manila-board: #e3d3b7;
+    --liar-manila-panel: #d8c7aa;
+    --liar-slot-card: #fbf7ee;
+    --liar-stamp-red: #c0392b;
+    --liar-stamp-dark: #78170e;
+    --liar-tag-yellow: #f1c40f;
+}
+
+/* 1. 메인 레이아웃 2단 그리드 매핑 (빙고 대기실과 100% 동일한 좌표 및 정렬 시스템) */
+body.stage-waiting.lobby-theme-liar #main-wrapper,
+body.in-lobby.lobby-theme-liar:has(#waiting-stage:not([style*="display: none"])) #main-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 68rem) 23rem;
+    justify-content: center;
+    grid-template-rows: auto 1fr auto;
+    gap: 1.25rem;
+    align-items: stretch;
+    align-content: center;
+    max-width: min(96vw, 112rem);
+    min-height: calc(100vh - 3rem - 2.5rem);
+    height: calc(100vh - 3rem - 2.5rem);
+    margin: 1.25rem auto;
+    padding: 0 1.25rem 1.5rem;
+    box-sizing: border-box;
+}
+
+/* 라이어 전역 배경 */
+body.lobby-theme-liar {
+    background-color: var(--liar-desk-bg);
+    background-image: 
+        radial-gradient(circle at 15% 20%, rgba(56, 36, 23, 0.45) 0%, transparent 60%),
+        radial-gradient(circle at 85% 80%, rgba(20, 12, 7, 0.65) 0%, transparent 60%);
+    color: var(--liar-ink);
+}
+
+/* 빙고 전용 자석 핀/스티커 및 초록색 띠(.player-slot::after) 라이어 모드에서 완전 차단 */
+body.lobby-theme-liar #waiting-stage .player-slot::before,
+body.lobby-theme-liar #waiting-stage .player-slot::after,
+body.lobby-theme-liar #waiting-stage .player-count::before,
+body.lobby-theme-liar #waiting-stage .player-count::after {
+    display: none !important;
+    content: none;
+    background: none;
+    border: none;
+    box-shadow: none;
+    height: 0;
+}
+
+/* 2. 대기실 헤더 (행 1, 열 1) - 가운데 패널과 매닐라 톤 100% 일체화 */
+body.stage-waiting.lobby-theme-liar #waiting-stage .matrix-header,
+body.lobby-theme-liar #waiting-stage .matrix-header,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-liar #waiting-stage .matrix-header {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 68rem;
+    width: 100%;
+    justify-self: center;
+    margin-bottom: 0;
+    background: var(--liar-manila-panel); /* 가운데 패널과 일치하는 매닐라 서류 톤 */
+    border: 3.5px solid var(--liar-ink);
+    border-radius: 6px;
+    box-shadow: 0 4px 0 var(--liar-ink);
+    color: var(--liar-ink);
+    padding: 0.6rem 1.2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+body.lobby-theme-liar #waiting-stage .matrix-header #waiting-game-title {
+    color: var(--liar-ink);
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    text-shadow: none;
+}
+
+/* 상단 수사 규칙 프리뷰 칩 */
+body.lobby-theme-liar #waiting-stage .preview-mini-card-top {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+body.lobby-theme-liar .liar-dossier-preview-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* 수사 규칙 라벨: 버튼처럼 보이지 않도록 테두리/그림자를 제거하고 깔끔한 서류 텍스트 스탬프로 정돈 */
+body.lobby-theme-liar .dossier-preview-title {
+    font-size: 0.82rem;
+    font-weight: 900;
+    color: #6d482a;
+    background: transparent;
+    border: none;
+    padding: 2px 6px;
+    box-shadow: none;
+    margin-right: 2px;
+    letter-spacing: -0.3px;
+    display: inline-flex;
+    align-items: center;
+}
+
+body.lobby-theme-liar .dossier-preview-item {
+    background: #fff;
+    border: 1.5px solid var(--liar-ink);
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 0.8rem;
+    color: var(--liar-ink);
+    box-shadow: 0 2px 0 var(--liar-ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+body.lobby-theme-liar .dossier-preview-item .dp-label {
+    color: #8c6947;
+    font-weight: 800;
+    font-size: 0.72rem;
+}
+
+body.lobby-theme-liar .dossier-preview-item .dp-val {
+    color: var(--liar-ink);
+    font-weight: 900;
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 3. 중앙 8인 슬롯 매트릭스 패널 (행 2, 열 1) */
+body.stage-waiting.lobby-theme-liar #waiting-stage .lobby-players-panel,
+body.lobby-theme-liar #waiting-stage .lobby-players-panel {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: 68rem;
+    width: 100%;
+    justify-self: center;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    background: var(--liar-manila-panel);
+    border: 3.5px solid var(--liar-ink);
+    border-radius: 6px;
+    box-shadow: 0 6px 0 var(--liar-ink);
+    padding: clamp(0.75rem, 1.2vh, 1.1rem) clamp(0.85rem, 1.2vw, 1.25rem);
+    position: relative;
+    overflow: hidden;
+}
+
+/* 패널 상단 바인더 클립 장식 제거 (잘림 버그 원천 방지 및 단정한 서류철 외형 유지) */
+body.lobby-theme-liar #waiting-stage .lobby-players-panel::before {
+    display: none !important;
+}
+
+/* 패널 헤더: 대기실 파티원 & 인원 뱃지 */
+body.lobby-theme-liar #waiting-stage .lobby-players-panel>div:first-child {
+    border-bottom: 2px dashed rgba(56, 36, 23, 0.25);
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.6rem;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+body.lobby-theme-liar #waiting-stage .lobby-players-panel .panel-header-title,
+body.lobby-theme-liar #waiting-stage .lobby-players-panel span:first-child {
+    color: var(--liar-ink);
+    font-weight: 900;
+    font-size: 1.1rem;
+}
+
+body.lobby-theme-liar #waiting-stage .lobby-players-panel .player-count {
+    background: var(--liar-ink);
+    color: #fff;
+    border: 2px solid var(--liar-ink);
+    border-radius: 4px;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 900;
+    box-shadow: 0 2px 0 #1b120c;
+}
+
+/* 2x4 매트릭스 그리드 컨테이너 (정확히 부모를 100% 2등분 분할) */
+body.stage-waiting.lobby-theme-liar #waiting-stage .player-matrix,
+body.lobby-theme-liar #waiting-stage .player-matrix {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0.75rem;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin-top: 0.25rem;
+    align-items: stretch;
+}
+
+/* 8인 개별 슬롯 카드 (부모 그리드 셀에 100% 꽉 맞춤, 절대 px 고정 없음) */
+body.stage-waiting.lobby-theme-liar #waiting-stage .player-slot,
+body.lobby-theme-liar #waiting-stage .player-slot {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+    justify-self: stretch;
+    background: var(--liar-slot-card);
+    border: 2px solid var(--liar-ink);
+    border-radius: 4px;
+    box-shadow: 0 4px 0 var(--liar-ink);
+    padding: 0.5rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+body.lobby-theme-liar #waiting-stage .player-slot.is-me {
+    outline: 2.5px solid var(--liar-ink);
+    outline-offset: 2px;
+}
+
+/* 증거 번호 태그 (NO.01 ~ NO.08) - 유저 고유 마스코트 색상 인라인 스타일 연동 */
+body.lobby-theme-liar .liar-evidence-tag {
+    position: absolute;
+    top: 0.35rem;
+    left: 0.35rem;
+    border: 1.5px solid var(--liar-ink);
+    font-size: 0.65rem;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 2px;
+    box-shadow: 0 1px 0 var(--liar-ink);
+    z-index: 5;
+    color: var(--liar-ink);
+}
+
+/* 내 캐릭터 꾸미기 토큰 버튼 */
+body.lobby-theme-liar .slot-edit-token {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    background: #fdfaf2;
+    border: 1.5px solid var(--liar-ink);
+    border-radius: 3px;
+    box-shadow: 0 1.5px 0 var(--liar-ink);
+    color: var(--liar-ink);
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    z-index: 6;
+    cursor: pointer;
+}
+
+/* 머그샷 눈금자 아바타 무대 (중앙 정렬 완벽화 및 쏠림 100% 차단) */
+body.lobby-theme-liar .liar-mugshot-stage {
+    position: relative;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #eedec7;
+    border: 1.5px solid var(--liar-ink);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1.15rem; /* 상단 꾸미기 칩과 겹치지 않게 여백 확보 */
+    overflow: hidden;
+    padding: 4px;
+    box-sizing: border-box;
+    background-image: repeating-linear-gradient(
+        0deg,
+        rgba(56, 36, 23, 0.08) 0px,
+        rgba(56, 36, 23, 0.08) 1px,
+        transparent 1px,
+        transparent 16px
+    );
+}
+
+body.lobby-theme-liar .liar-mugshot-stage svg {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 1 / 1;
+    display: block;
+    margin: 0 auto;
+    position: relative;
+    z-index: 2;
+}
+
+/* 닉네임 */
+body.lobby-theme-liar .liar-slot-name {
+    margin-top: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 900;
+    color: var(--liar-ink);
+    text-align: center;
+    max-width: 95%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+}
+
+/* 수사 상태 도장 뱃지 */
+body.lobby-theme-liar .liar-status-stamp {
+    margin-top: 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 900;
+    padding: 2px 10px;
+    border-radius: 3px;
+    border: 1.5px solid var(--liar-ink);
+    box-shadow: 0 2px 0 var(--liar-ink);
+    text-align: center;
+    flex-shrink: 0;
+}
+
+/* 수사 지휘 방장 뱃지: 라이어(붉은 도장)와 명확히 구분되고 텍스트 가시성이 우수한 골드 황동 뱃지 */
+body.lobby-theme-liar .liar-status-stamp.host {
+    background: #f1c40f;
+    color: #2C1810;
+    border-color: #2C1810;
+    box-shadow: 0 2px 0 #b7950b;
+    font-weight: 900;
+}
+
+body.lobby-theme-liar .liar-status-stamp.ready {
+    background: #27ae60;
+    color: #fff;
+    border-color: #1e8449;
+    box-shadow: 0 2px 0 #145a32;
+}
+
+body.lobby-theme-liar .liar-status-stamp.waiting {
+    background: #e2d2b8;
+    color: #7d5939;
+}
+
+/* 빈 슬롯: 점선 테두리 & 공석 (인터랙션 없음) */
+body.stage-waiting.lobby-theme-liar #waiting-stage .player-slot.empty,
+body.lobby-theme-liar #waiting-stage .player-slot.empty {
+    background: rgba(255, 255, 255, 0.18);
+    border: 2px dashed rgba(56, 36, 23, 0.28);
+    border-radius: 4px;
+    box-shadow: none;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0.5rem;
+    outline: none;
+    cursor: default;
+}
+
+body.lobby-theme-liar #waiting-stage .player-slot.empty::before,
+body.lobby-theme-liar #waiting-stage .player-slot.empty::after {
+    display: none !important;
+    content: none;
+    background: none;
+    border: none;
+    height: 0;
+}
+
+/* 라이어 전용 빈 슬롯 내부 래퍼 */
+body.lobby-theme-liar .liar-empty-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    user-select: none;
+    pointer-events: none;
+}
+
+body.lobby-theme-liar .liar-empty-slot i {
+    font-size: 1.55rem;
+    color: rgba(56, 36, 23, 0.36);
+    display: block;
+}
+
+body.lobby-theme-liar .liar-empty-slot span {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: rgba(56, 36, 23, 0.48);
+    letter-spacing: 0.04em;
+    display: block;
+}
+
+/* 4. 하단 컨트롤 패널 (행 3, 열 1) - 가운데 패널 및 헤더와 매닐라 톤 100% 일체화 */
+body.stage-waiting.lobby-theme-liar #waiting-stage .controls-panel,
+body.lobby-theme-liar #waiting-stage .controls-panel,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-liar #waiting-stage .controls-panel {
+    grid-column: 1;
+    grid-row: 3;
+    max-width: 68rem;
+    width: 100%;
+    justify-self: center;
+    height: 3.6rem;
+    min-height: 3.6rem;
+    margin-top: 0;
+    padding: 0 1rem;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    background: var(--liar-manila-panel);
+    border: 3.5px solid var(--liar-ink);
+    border-radius: 6px;
+    box-shadow: 0 4px 0 var(--liar-ink);
+    box-sizing: border-box;
+    flex-shrink: 0;
+    gap: 12px;
+}
+
+body.lobby-theme-liar #waiting-stage .waiting-room-code-wrap {
+    align-items: center;
+    gap: 0.55rem;
+    background: #fdfaf2;
+    border: 2px solid var(--liar-ink);
+    border-radius: 5px;
+    padding: 0.3rem 0.45rem 0.3rem 0.7rem;
+    box-shadow: 0 2px 0 var(--liar-ink);
+}
+
+body.lobby-theme-liar #waiting-stage .waiting-code-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: rgba(56, 36, 23, 0.72);
+}
+
+body.lobby-theme-liar #waiting-stage .waiting-code-val {
+    font-size: 0.92rem;
+    font-weight: 900;
+    color: var(--liar-ink);
+    letter-spacing: 0.06em;
+}
+
+body.lobby-theme-liar #waiting-stage .waiting-code-copy-btn {
+    background: #e3d3b7;
+    color: var(--liar-ink);
+    border: 1.5px solid var(--liar-ink);
+    border-radius: 3px;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 1.5px 0 var(--liar-ink);
+    transition: transform .1s, box-shadow .1s;
+}
+
+body.lobby-theme-liar #waiting-stage .waiting-code-copy-btn:active {
+    transform: translateY(1.5px);
+    box-shadow: none;
+}
+
+body.lobby-theme-liar #waiting-stage .btn-settings {
+    background: #e3d3b7;
+    color: var(--liar-ink);
+    border: 2px solid var(--liar-ink);
+    border-radius: 6px;
+    font-weight: 900;
+    box-shadow: 0 3px 0 var(--liar-ink);
+    height: 2.6rem;
+    padding: 0 1.25rem;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: transform .1s, box-shadow .1s;
+}
+
+body.lobby-theme-liar #waiting-stage .btn-settings:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--liar-ink);
+}
+
+body.lobby-theme-liar #waiting-stage .btn-start {
+    background: var(--liar-stamp-red);
+    color: #fff;
+    border: 2px solid var(--liar-stamp-dark);
+    border-radius: 6px;
+    font-weight: 900;
+    box-shadow: 0 3px 0 #52100a;
+    height: 2.6rem;
+    padding: 0 1.5rem;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: transform .1s, box-shadow .1s;
+}
+
+body.lobby-theme-liar #waiting-stage .btn-return {
+    height: 2.6rem;
+    padding: 0 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+body.lobby-theme-liar #waiting-stage .btn-start:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #52100a;
+}
+
+/* [인원 미달 비활성 룩]: 3인 미만 시 확실한 그레이 톤다운 */
+body.lobby-theme-liar #waiting-stage .btn-start:disabled,
+body.lobby-theme-liar #waiting-stage .btn-start.disabled,
+body.lobby-theme-liar #waiting-stage .btn-start.is-disabled {
+    background: #87776b;
+    color: #d0c4b8;
+    border-color: #5a4b41;
+    box-shadow: 0 2px 0 #3b3028;
+    cursor: not-allowed;
+    opacity: 0.65;
+    transform: none;
+}
+
+/* 5. 우측 사이드바 채팅 (행 1~3 전체 스팬, 열 2) - 어두운 배경 대비 밝은 브라운 프레임 */
+body.stage-waiting.lobby-theme-liar #right-sidebar,
+body.in-lobby.lobby-theme-liar:has(#waiting-stage:not([style*="display: none"])) #right-sidebar {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: 100%;
+    height: 100%;
+    background: #231812;
+    border: 3.5px solid #8c6b4e; /* 윤곽을 살리는 밝은 가죽/브라운 테두리 */
+    border-radius: 8px;
+    box-shadow: 0 4px 0 #110b07;
+    padding: 0.85rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+}
+
+body.lobby-theme-liar #chat-section {
+    background: transparent;
+    border: none;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+body.lobby-theme-liar #right-sidebar .chat-header {
+    background: #2d1f18;
+    border-bottom: 2px solid #4a3426;
+    border-radius: 6px 6px 0 0;
+    padding: 0.6rem 0.8rem;
+    flex-shrink: 0;
+}
+
+body.lobby-theme-liar #right-sidebar .chat-title {
+    color: #e6dac6;
+    font-weight: 900;
+    font-size: 0.95rem;
+    text-shadow: none;
+}
+
+body.lobby-theme-liar #chat-history {
+    background: #1b120c;
+    border: 1px solid #3d2a1f;
+    border-radius: 6px;
+    padding: 0.75rem;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+body.lobby-theme-liar #chat-history .chat-name {
+    color: #f1c40f;
+    font-weight: 800;
+    text-shadow: none;
+}
+
+body.lobby-theme-liar #chat-history .chat-text {
+    color: #faf4e5;
+    text-shadow: none;
+}
+
+body.lobby-theme-liar #chat-history .chat-time {
+    color: rgba(250, 244, 229, 0.45);
+}
+
+body.lobby-theme-liar #chat-history .system-msg {
+    background: rgba(241, 196, 15, 0.12);
+    border: 1.5px dashed #f1c40f;
+    color: #f1c40f;
+    border-radius: 4px;
+}
+
+body.lobby-theme-liar #chat-form {
+    display: flex;
+    gap: 0.45rem;
+    align-items: stretch;
+    border-top: none;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    margin-top: 0.6rem;
+    height: 2.65rem;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+body.lobby-theme-liar #chat-input {
+    background: #150d08;
+    border: 1px solid #4a3426;
+    color: #fff;
+    border-radius: 4px;
+    padding: 0 0.6rem;
+    height: 2.2rem;
+}
+
+body.lobby-theme-liar #chat-input::placeholder {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+body.lobby-theme-liar .chat-send-btn {
+    background: #d4a373;
+    color: var(--liar-ink);
+    border: 1.5px solid var(--liar-ink);
+    border-radius: 4px;
+    font-weight: 900;
+    box-shadow: 0 2px 0 var(--liar-ink);
+    height: 2.2rem;
+    padding: 0 0.85rem;
+}
+
+body.lobby-theme-liar .chat-send-btn:hover {
+    background: #dfb284;
+}
+
+body.lobby-theme-liar .chat-send-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 var(--liar-ink);
+}
+
+/* ========================================================
+   라이어 대기실 입장 연출: 기밀 검열 해제 (CLASSIFIED 블라인드 개방)
+   ======================================================== */
+@keyframes liarRedactTopOpen {
+    0%, 34% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-104%); opacity: 0.95; }
+}
+
+@keyframes liarRedactBottomOpen {
+    0%, 34% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(104%); opacity: 0.95; }
+}
+
+@keyframes liarRedactInfoFade {
+    0% { opacity: 0; transform: translateY(5px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+body.lobby-theme-liar .player-slot.liar-enter-anim .liar-mugshot-stage::before,
+body.lobby-theme-liar .player-slot.liar-enter-anim .liar-mugshot-stage::after {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50%;
+    background: #231712;
+    z-index: 5;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(251, 247, 238, 0.78);
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+}
+
+body.lobby-theme-liar .player-slot.liar-enter-anim .liar-mugshot-stage::before {
+    content: 'CLASSIFIED';
+    top: 0;
+    border-bottom: 1px solid rgba(251, 247, 238, 0.16);
+    animation: liarRedactTopOpen 0.56s cubic-bezier(0.65, 0, 0.35, 1) both;
+    animation-delay: calc(var(--liar-enter-delay, 0ms) + 180ms);
+}
+
+body.lobby-theme-liar .player-slot.liar-enter-anim .liar-mugshot-stage::after {
+    content: 'SUSPECT #' attr(data-slot-num);
+    bottom: 0;
+    border-top: 1px solid rgba(251, 247, 238, 0.16);
+    animation: liarRedactBottomOpen 0.56s cubic-bezier(0.65, 0, 0.35, 1) both;
+    animation-delay: calc(var(--liar-enter-delay, 0ms) + 180ms);
+}
+
+body.lobby-theme-liar .player-slot.liar-enter-anim .liar-slot-name,
+body.lobby-theme-liar .player-slot.liar-enter-anim .liar-status-stamp {
+    opacity: 0;
+    animation: liarRedactInfoFade 0.34s ease-out both;
+    animation-delay: calc(var(--liar-enter-delay, 0ms) + 520ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.lobby-theme-liar .player-slot.liar-enter-anim *,
+    body.lobby-theme-liar .player-slot.liar-enter-anim .liar-mugshot-stage::before,
+    body.lobby-theme-liar .player-slot.liar-enter-anim .liar-mugshot-stage::after {
+        animation: none;
+    }
+}
+
+}

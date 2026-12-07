@@ -23,3 +23,5 @@ module.exports = (io) => {
         bombSocket(io, socket, gameRooms);
     });
 };
+
+module.exports.gameRooms = gameRooms;

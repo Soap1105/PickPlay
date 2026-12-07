@@ -1,8 +1,8 @@
-const { shuffleArray, sortTurnOrder, getSortedUserList, updateReadyStatus } = require('./utils');
+const { shuffleArray, sortTurnOrder, getSortedUserList, updateReadyStatus, isRateLimited, sanitizePlainText } = require('./utils');
 const { checkBingoLines, broadcastBingoProgress, endGame, resolveFullBoardWinner } = require('./bingoHelpers');
 
-// [Bug Fix #33] 이벤트 팝업(3초) 후 서버 타이머 시작 지연값 (클라이언트 동기화)
-const EVENT_POPUP_DELAY_MS = 3500;
+// [Bug Fix #33] 이벤트 팝업(1.4초) 후 서버 타이머 시작 지연값 (클라이언트 동기화)
+const EVENT_POPUP_DELAY_MS = 1600;
 
 module.exports = (io, socket, gameRooms) => {
 
@@ -39,8 +39,7 @@ module.exports = (io, socket, gameRooms) => {
                 const skippedName = room.players[nextId].name;
                 const remain = room.players[nextId].skipCount;
 
-                io.to(roomId).emit('system message', `⏳ ${skippedName}님의 턴이 건너뛰어졌습니다. (남은 스킵: ${remain}회)`);
-                io.to(roomId).emit('update user list', getSortedUserList(room));
+                                io.to(roomId).emit('update user list', getSortedUserList(room));
                 loopCount++;
                 continue;
             }
@@ -49,7 +48,9 @@ module.exports = (io, socket, gameRooms) => {
                 currentTurnId: nextId,
                 currentTurnName: room.players[nextId].name,
                 turnTimeLimit: room.turnTimeLimit || 0,
-                turnOrder: room.turnOrder || []
+                turnOrder: room.turnOrder || [],
+                eventDelayMs: delayMs || 0,
+                extraTurns: 0
             });
             // [Bug Fix #33] 이벤트 팝업 시간만큼 서버 타이머 지연 (클라이언트 동기화)
             // delayMs 대기 중 새로고침 시 stale nextId 방어: 실행 시점의 최신 턴 유저를 동적으로 참조
@@ -63,6 +64,38 @@ module.exports = (io, socket, gameRooms) => {
             }
             return;
         }
+    }
+
+    function advanceTurnOrConsumeExtra(room, roomId, delayMs = 0) {
+        if (room.mode !== 'bingo') return;
+        if (room.timeWarpRemaining > 0) {
+            room.timeWarpRemaining--;
+            const activeId = room.turnOrder && room.turnOrder[room.currentTurnIndex];
+            const currentPlayer = activeId ? room.players[activeId] : null;
+            if (activeId && currentPlayer) {
+                io.to(roomId).emit('time warp next');
+                io.to(roomId).emit('turn update', {
+                    currentTurnId: activeId,
+                    currentTurnName: currentPlayer.name,
+                    turnTimeLimit: room.turnTimeLimit || 0,
+                    turnOrder: room.turnOrder || [],
+                    eventDelayMs: delayMs || 0,
+                    isTimeWarp: true,
+                    extraTurns: room.timeWarpRemaining
+                });
+                if (delayMs > 0) {
+                    setTimeout(() => {
+                        if (!gameRooms[roomId] || room.status !== 'PLAYING') return;
+                        startTurnTimer(room, roomId, activeId);
+                    }, delayMs);
+                } else {
+                    startTurnTimer(room, roomId, activeId);
+                }
+                return;
+            }
+            room.timeWarpRemaining = 0;
+        }
+        passTurn(room, roomId, delayMs);
     }
 
     function startTurnTimer(room, roomId, targetPlayerId = null) {
@@ -99,10 +132,11 @@ module.exports = (io, socket, gameRooms) => {
             // 2차 Null 안전 방어
             if (!activePlayer || !activePlayer.board) return;
 
-            // Auto-select a word
+            // Auto-select a word (유령의 장난으로 잠긴 단어는 자동 선택 후보에서 제외)
             const uncalled = activePlayer.board.filter(w => !room.calledNumbers.includes(w));
-            if (uncalled.length > 0) {
-                const randomWord = uncalled[Math.floor(Math.random() * uncalled.length)];
+            const selectable = uncalled.filter(w => !room.lockedWords || room.lockedWords[w] === undefined);
+            if (selectable.length > 0) {
+                const randomWord = selectable[Math.floor(Math.random() * selectable.length)];
                 room.calledNumbers.push(randomWord);
                 io.to(roomId).emit('number called', randomWord);
 
@@ -119,7 +153,10 @@ module.exports = (io, socket, gameRooms) => {
                     return;
                 }
 
-                passTurn(room, roomId);
+                advanceTurnOrConsumeExtra(room, roomId);
+            } else if (uncalled.length > 0) {
+                // 미호명 단어가 남아있지만 모두 유령에게 잠긴 상태면 잠긴 단어를 선택하지 않고 턴을 넘김
+                advanceTurnOrConsumeExtra(room, roomId);
             } else {
                 io.to(roomId).emit('system message', `⏰ ${activePlayer.name}님은 더 이상 선택할 단어가 없습니다. 빙고판 완료.`);
                 endGame(io, room, roomId, resolveFullBoardWinner(room));
@@ -166,27 +203,46 @@ module.exports = (io, socket, gameRooms) => {
             return;
         }
 
+        if (!data || typeof data !== 'object') return;
         room.status = 'INPUTTING';
         Object.values(room.players).forEach(p => { if (p) p.isCustomizing = false; });
         room.mode = 'bingo';
-        room.topic = data.topic;
-        room.winLines = parseInt(data.winLines) || 3;
-        room.turnOrderOption = data.turnOrder || 'host_first';
-        room.turnTimeLimit = parseInt(data.turnTimeLimit) || 0;
-        room.useEvents = data.useEvents !== undefined ? data.useEvents : true;
+        const cleanTopic = sanitizePlainText(data.topic || '', 30);
+        room.topic = cleanTopic;
+        room.winLines = Math.min(12, Math.max(1, parseInt(data.winLines, 10) || 3));
+        room.turnOrderOption = ['host_first', 'random', 'join_asc', 'join_desc'].includes(data.turnOrder) ? data.turnOrder : 'host_first';
+        room.turnOrder = sortTurnOrder(room);
+        room.turnTimeLimit = Math.min(60, Math.max(0, parseInt(data.turnTimeLimit, 10) || 0));
+        room._bingoPassTurn = () => passTurn(room, roomId);
+        room._bingoCheckReady = () => checkReadyAndStart(room, roomId);
+        room.useEvents = data.useEvents !== undefined ? !!data.useEvents : true;
         room.calledNumbers = [];
+        if (room.turnTimer) clearTimeout(room.turnTimer);
         room.turnTimer = null;
+        if (room.blackholeTimer) {
+            clearTimeout(room.blackholeTimer);
+            room.blackholeTimer = null;
+        }
+        room.awaitingBlackholeTarget = false;
+        if (room.eraserTimer) {
+            clearTimeout(room.eraserTimer);
+            room.eraserTimer = null;
+        }
+        room.awaitingEraserWord = false;
         room.lockedWords = {};
         room.timeWarpRemaining = 0;
+        io.to(roomId).emit('locked words updated', {});
 
-        const presetWords = data.presetWords || [];
+        const presetWords = Array.isArray(data.presetWords)
+            ? data.presetWords.map(w => sanitizePlainText(w, 20)).filter(Boolean).slice(0, 60)
+            : [];
         Object.values(room.players).forEach(p => {
             p.confirmedResult = true;
             p.ready = false;
             p.usedEventCount = 0;
             p.skipCount = 0;
             io.to(p.id).emit('setup theme input', {
-                topic: data.topic,
+                topic: cleanTopic,
                 winLines: room.winLines,
                 useEvents: room.useEvents, // [수정] 이벤트 모드 설정값 누락 해결
                 presetWords: presetWords
@@ -197,23 +253,30 @@ module.exports = (io, socket, gameRooms) => {
     });
 
     socket.on('submit theme board', (data) => {
+        if (isRateLimited(socket, 'submit_theme_board', 300)) return;
+        if (!data || typeof data !== 'object' || !Array.isArray(data.board) || data.board.length !== 25) return;
         const roomId = socket.roomId;
         if (!roomId || !gameRooms[roomId]) return;
         const room = gameRooms[roomId];
+        if (room.status !== 'INPUTTING') return;
 
         if (room.players[socket.id]) {
-            room.players[socket.id].board = data.board;
-            room.players[socket.id].name = data.name;
+            const cleanBoard = data.board.map(w => sanitizePlainText(w, 20));
+            if (cleanBoard.some(w => !w)) {
+                socket.emit('action failed', '빈 칸 없이 25개 단어를 모두 입력해야 합니다.');
+                return;
+            }
+            room.players[socket.id].board = cleanBoard;
             room.players[socket.id].ready = true;
-            io.to(data.roomId).emit('update user list', getSortedUserList(room));
+            io.to(roomId).emit('update user list', getSortedUserList(room));
             updateReadyStatus(io, room, roomId);
         }
-        checkReadyAndStart(room, data.roomId);
+        checkReadyAndStart(room, roomId);
     });
 
     // 게임 시작 팝업 애니메이션 지속 시간 (클라이언트와 동기화)
     // bingo.js: popupActive = true → setTimeout 3000ms → false → setTimeout 500ms → processTurnUpdate
-    const FIRST_TURN_POPUP_DELAY_MS = 3500;
+    const FIRST_TURN_POPUP_DELAY_MS = 4650;
 
     socket.on('host manual start bingo', () => {
         const roomId = socket.roomId;
@@ -227,7 +290,11 @@ module.exports = (io, socket, gameRooms) => {
             room.gameStarted = true;
             io.to(roomId).emit('game status update', { started: true });
 
-            room.turnOrder = sortTurnOrder(room);
+            if (!Array.isArray(room.turnOrder) || room.turnOrder.length === 0) {
+                room.turnOrder = sortTurnOrder(room);
+            } else {
+                room.turnOrder = room.turnOrder.filter(id => room.players[id]);
+            }
             room.currentTurnIndex = 0;
 
             room.turnOrder.forEach(socketId => {
@@ -278,6 +345,8 @@ module.exports = (io, socket, gameRooms) => {
     });
 
     socket.on('theme word selected', (data) => {
+        if (isRateLimited(socket, 'theme_word_selected', 150)) return;
+        if (!data || typeof data.word !== 'string') return;
         const roomId = socket.roomId;
         if (!roomId || !gameRooms[roomId]) return;
         const room = gameRooms[roomId];
@@ -285,6 +354,12 @@ module.exports = (io, socket, gameRooms) => {
         if (!room || room.status !== 'PLAYING' || room.mode !== 'bingo') return;
         const currentTurnId = room.turnOrder[room.currentTurnIndex];
         if (socket.id !== currentTurnId) return;
+
+        const player = room.players[socket.id];
+        if (!player || !Array.isArray(player.board) || !player.board.includes(data.word)) {
+            socket.emit('action failed', '본인의 빙고판에 있는 단어만 선택할 수 있습니다.');
+            return;
+        }
 
         // [버그 방지] 통신 지연이나 더블 클릭으로 인한 중복 단어 방어
         if (room.calledNumbers.includes(data.word)) {
@@ -299,29 +374,22 @@ module.exports = (io, socket, gameRooms) => {
         }
 
         room.calledNumbers.push(data.word);
-        io.to(data.roomId).emit('number called', data.word);
+        io.to(roomId).emit('number called', data.word);
 
         if (room.turnTimer) clearTimeout(room.turnTimer);
-        broadcastBingoProgress(io, room, data.roomId);
+        broadcastBingoProgress(io, room, roomId);
 
         // [Full Board Winner Check]
         let anyBoardFull = false;
         Object.values(room.players).forEach(p => { if (checkBingoLines(p.board, room.calledNumbers) === 12) anyBoardFull = true; });
         const maxTurns = new Set(Object.values(room.players).map(p => p.board).flat()).size;
         if (anyBoardFull || room.calledNumbers.length >= maxTurns) {
-            endGame(io, room, data.roomId, resolveFullBoardWinner(room));
+            endGame(io, room, roomId, resolveFullBoardWinner(room));
             return;
         }
 
-        // [시간 왜곡] 추가 선택 처리
-        if (room.timeWarpRemaining > 0) {
-            room.timeWarpRemaining--;
-            io.to(data.roomId).emit('time warp next');
-            startTurnTimer(room, data.roomId, socket.id);
-            return;
-        }
-
-        passTurn(room, data.roomId);
+        // [시간 왜곡] 추가 턴 여부에 따라 현재 턴 유지 또는 다음 플레이어로 전환
+        advanceTurnOrConsumeExtra(room, roomId);
     });
 
     socket.on('trigger event', (data) => {
@@ -331,6 +399,7 @@ module.exports = (io, socket, gameRooms) => {
 
         if (room.status !== 'PLAYING' || room.mode !== 'bingo') return;
         if (!room.useEvents) return; // [수정] 이벤트 모드가 꺼져있으면 실행 불가
+        if (room.awaitingEraserWord || room.awaitingBlackholeTarget) return;
         if (socket.id !== room.turnOrder[room.currentTurnIndex]) return;
 
         const player = room.players[socket.id];
@@ -342,14 +411,27 @@ module.exports = (io, socket, gameRooms) => {
             return;
         }
 
+        const eventType = Math.floor(Math.random() * 4);
+
+        if (room.turnTimer) {
+            clearTimeout(room.turnTimer);
+            room.turnTimer = null;
+        }
+
         player.usedEventCount++;
         io.to(roomId).emit('update user list', getSortedUserList(room));
 
         const playerName = player.name;
-        const eventType = Math.floor(Math.random() * 4);
 
         if (eventType === 0) {
-            // 🌀 차원 뒤틀림: 발동자 제외 상대 플레이어 판 셔플 + calledNumbers 고정 2개 삭제
+            // 자리 바꾸기: 발동자 제외 상대 플레이어 판 셔플
+            io.to(roomId).emit('event happened', {
+                type: 'shuffle', icon: '', title: '자리 바꾸기',
+                msg: '상대 빙고판 셔플',
+                actorId: socket.id,
+                actorName: playerName
+            });
+
             Object.keys(room.players).forEach(pId => {
                 if (pId === socket.id) return; // 발동자 본인은 제외
                 const newBoard = shuffleArray([...room.players[pId].board]);
@@ -357,126 +439,217 @@ module.exports = (io, socket, gameRooms) => {
                 io.to(pId).emit('update board', newBoard);
             });
 
-            const removeCount = Math.min(room.calledNumbers.length, 2);
-            const removedWords = [];
-            for (let i = 0; i < removeCount; i++) {
-                const removeIdx = Math.floor(Math.random() * room.calledNumbers.length);
-                removedWords.push(room.calledNumbers.splice(removeIdx, 1)[0]);
-            }
-
-            const removedMsg = removedWords.length > 0
-                ? `\n체크된 '${removedWords.join(', ')}' 단어도 사라졌습니다!`
-                : '';
-
-            io.to(roomId).emit('event happened', {
-                type: 'shuffle', icon: '🌀', title: '차원 뒤틀림!',
-                msg: `차원이 꼬여 ${playerName}님이 판을 뒤섞었습니다!${removedMsg}`
-            });
-            io.to(roomId).emit('system message', `🌀 [이벤트] 모든 빙고판이 섞였습니다!${removedWords.length > 0 ? ` '${removedWords.join(', ')}' 체크가 취소됩니다.` : ''}`);
-
-            if (removedWords.length > 0) {
-                io.to(roomId).emit('server called numbers', room.calledNumbers);
-            }
-
             io.to(roomId).emit('update user list', getSortedUserList(room));
             if (room.turnTimer) clearTimeout(room.turnTimer);
             broadcastBingoProgress(io, room, roomId);
-            passTurn(room, roomId, EVENT_POPUP_DELAY_MS);
+            advanceTurnOrConsumeExtra(room, roomId, 3800);
 
         } else if (eventType === 1) {
-            // ⏳ 시간 왜곡: 이번 턴에 단어 2번 선택
-            room.timeWarpRemaining = 1;
+            // 야간자율학습: 기존 남은 턴을 소비하지 않고 추가 턴 +1 누적
+            room.timeWarpRemaining = (room.timeWarpRemaining || 0) + 1;
+            const totalExtra = room.timeWarpRemaining;
             if (room.turnTimer) clearTimeout(room.turnTimer);
             io.to(roomId).emit('event happened', {
-                type: 'time-warp', icon: '⏳', title: '시간 왜곡!',
-                msg: `${playerName}님이 시공간을 비틀어 시간 왜곡을 일으켰습니다!\n이번 차례에 단어를 하나 더 선택하세요!`
+                type: 'time-warp', icon: '', title: '야간자율학습',
+                msg: totalExtra > 1 ? `추가 턴 +${totalExtra}` : '추가 턴 +1',
+                actorId: socket.id,
+                actorName: playerName,
+                extraTurns: totalExtra
             });
-            io.to(roomId).emit('system message', `⏳ [이벤트] ${playerName}님이 시간 왜곡을 발동하여 단어를 하나 더 선택할 수 있게 되었습니다!`);
-            // [1번 버그 수정] 클라이언트 타이머 리셋을 위해 turn update emit (턴은 현재 플레이어 유지)
+            // 클라이언트 타이머 리셋을 위해 turn update emit (턴은 현재 플레이어 유지)
             io.to(roomId).emit('turn update', {
                 currentTurnId: socket.id,
                 currentTurnName: playerName,
                 turnTimeLimit: room.turnTimeLimit || 0,
-                turnOrder: room.turnOrder || []
+                turnOrder: room.turnOrder || [],
+                eventDelayMs: 2200,
+                extraTurns: totalExtra
             });
-            // [Bug Fix #33] 이벤트 팝업 시간만큼 서버 타이머 지연 (클라이언트 동기화)
+            // 문구 연출(2.2초) 종료 후 서버 타이머 시작
             if (room.turnTimeLimit > 0) {
                 setTimeout(() => {
                     if (!gameRooms[roomId] || room.status !== 'PLAYING') return;
                     startTurnTimer(room, roomId, socket.id);
-                }, EVENT_POPUP_DELAY_MS);
+                }, 2200);
             } else {
                 startTurnTimer(room, roomId, socket.id);
             }
 
         } else if (eventType === 2) {
-            // 🕳️ 블랙홀: 발동자가 직접 타깃 선택 (자기 자신 제외)
+            // 결석 처리: 발동자가 직접 타깃 선택 (자기 자신 제외)
             const candidateIds = Object.keys(room.players).filter(id => id !== socket.id);
 
             if (candidateIds.length === 0) {
                 io.to(roomId).emit('event happened', {
-                    type: 'none', icon: '🕳️', title: '블랙홀 실패', msg: '타깃이 없어 블랙홀이 사라졌습니다!'
+                    type: 'none', icon: '', title: '결석 처리 실패', msg: '지목할 대상 없음'
                 });
-                passTurn(room, roomId, EVENT_POPUP_DELAY_MS);
+                advanceTurnOrConsumeExtra(room, roomId, EVENT_POPUP_DELAY_MS);
             } else {
                 const candidates = candidateIds.map(id => ({ id, name: room.players[id].name }));
                 room.awaitingBlackholeTarget = true;
-                if (room.turnTimer) clearTimeout(room.turnTimer);
+                if (room.turnTimer) {
+                    clearTimeout(room.turnTimer);
+                    room.turnTimer = null;
+                }
 
-                // 15초 타임아웃: 자동 랜덤 선택
-                room.blackholeTimer = setTimeout(() => {
-                    if (!gameRooms[roomId] || !room.awaitingBlackholeTarget) return;
-                    room.awaitingBlackholeTarget = false;
+                // 1단계: 전원에게 이벤트 선노출
+                io.to(roomId).emit('absence checking', { actorId: socket.id, actorName: playerName });
 
-                    const randomId = candidateIds[Math.floor(Math.random() * candidateIds.length)];
-                    const targetName = room.players[randomId].name;
-                    room.players[randomId].skipCount += 1;
+                // 2단계: 1.4초 후 전원에게 학급 출석부 모달 오픈 + 10초 타임아웃 시작
+                setTimeout(() => {
+                    if (!gameRooms[roomId] || !room.awaitingBlackholeTarget || room.status !== 'PLAYING') return;
+                    room.blackholeTimer = setTimeout(() => {
+                        if (!gameRooms[roomId] || !room.awaitingBlackholeTarget || room.status !== 'PLAYING') return;
+                        room.awaitingBlackholeTarget = false;
 
-                    io.to(roomId).emit('update user list', getSortedUserList(room));
-                    io.to(roomId).emit('blackhole target confirmed', { targetName, timedOut: true });
-                    io.to(roomId).emit('event happened', {
-                        type: 'bomb', icon: '🕳️', title: '블랙홀!',
-                        msg: `시간 초과! ${targetName}님이 블랙홀에 빨려들어갔습니다!`
+                        const aliveCandidates = candidateIds.filter(id => room.players[id]);
+                        if (aliveCandidates.length === 0) {
+                            advanceTurnOrConsumeExtra(room, roomId, EVENT_POPUP_DELAY_MS);
+                            return;
+                        }
+                        const randomId = aliveCandidates[Math.floor(Math.random() * aliveCandidates.length)];
+                        const targetName = room.players[randomId].name;
+                        room.players[randomId].skipCount += 1;
+
+                        io.to(roomId).emit('update user list', getSortedUserList(room));
+                        io.to(roomId).emit('blackhole target confirmed', { targetId: randomId, targetName, timedOut: true });
+                        setTimeout(() => {
+                            if (!gameRooms[roomId] || room.status !== 'PLAYING') return;
+                            io.to(roomId).emit('event happened', {
+                                type: 'bomb', icon: '', title: '결석 처리',
+                                msg: `${targetName} 다음 턴 결석`,
+                                targetId: randomId,
+                                targetName,
+                                actorName: playerName
+                            });
+                            advanceTurnOrConsumeExtra(room, roomId, 3200);
+                        }, 550);
+                    }, 10000);
+
+                    io.to(roomId).emit('select skip target', {
+                        candidates,
+                        actorId: socket.id,
+                        actorName: playerName
                     });
-                    io.to(roomId).emit('system message', `🕳️ [이벤트] 시간 초과 - ${targetName}님이 블랙홀에 빠졌습니다. (누적 스킵: ${room.players[randomId].skipCount}회)`);
-                    passTurn(room, roomId, EVENT_POPUP_DELAY_MS);
-                }, 15000);
-
-                io.to(socket.id).emit('select skip target', { candidates });
-                io.to(roomId).emit('system message', `🕳️ [이벤트] ${playerName}님이 블랙홀을 소환했습니다! 타깃을 선택 중... (15초)`);
+                }, 1400);
             }
 
         } else {
-            // 👻 유령의 장난: calledNumbers에서 고정 2개 삭제 후 2라운드 잠금
-            if (room.calledNumbers.length > 0) {
-                const removedWords = [];
-                for (let i = 0; i < 2; i++) {
-                    if (room.calledNumbers.length === 0) break;
-                    const removeIdx = Math.floor(Math.random() * room.calledNumbers.length);
-                    removedWords.push(room.calledNumbers.splice(removeIdx, 1)[0]);
+            // 칠판 지우개: 먼저 이벤트 알림 노출 후, 내 빙고판의 잠기지 않은 모든 단어 중 1개 선택(10초)
+            const availableWords = (player.board || []).filter(
+                w => !(room.lockedWords && room.lockedWords[w] !== undefined)
+            );
+            if (availableWords.length > 0) {
+                room.awaitingEraserWord = true;
+                if (room.turnTimer) {
+                    clearTimeout(room.turnTimer);
+                    room.turnTimer = null;
                 }
 
-                if (!room.lockedWords) room.lockedWords = {};
-                // 고정 2라운드 동안 잠금 (참여자 수에 비례하여 턴 설정)
-                const lockRounds = 2;
-                const totalLockTurns = lockRounds * room.turnOrder.length;
-                removedWords.forEach(word => {
-                    room.lockedWords[word] = totalLockTurns;
-                });
-                io.to(roomId).emit('locked words updated', room.lockedWords);
-                io.to(roomId).emit('server called numbers', room.calledNumbers);
+                const applyEraserWord = (targetWord, timedOut = false) => {
+                    const idx = room.calledNumbers.indexOf(targetWord);
+                    const wasCalled = idx !== -1;
+                    if (wasCalled) room.calledNumbers.splice(idx, 1);
 
-                const wordMsg = removedWords.join(', ');
-                io.to(roomId).emit('event happened', { type: 'bad', icon: '👻', title: '유령의 장난!', msg: `'${wordMsg}' 단어가 사라지고\n고정 2라운드 동안 선택 불가 상태가 됩니다!` });
-                io.to(roomId).emit('system message', `👻 [이벤트] 유령이 '${wordMsg}' 단어를 훔쳐갔습니다! 잠시 선택 불가 상태입니다.`);
+                    if (!room.lockedWords) room.lockedWords = {};
+                    const activeCount = Math.max(1, (room.turnOrder || []).filter(id => room.players[id] && !room.players[id].isEliminated).length);
+                    room.lockedWords[targetWord] = activeCount * 2 + 1;
 
-                broadcastBingoProgress(io, room, roomId);
-                passTurn(room, roomId, EVENT_POPUP_DELAY_MS);
+                    io.to(roomId).emit('event happened', {
+                        type: 'eraser',
+                        icon: '',
+                        title: '칠판 지우개',
+                        msg: '단어 1개 2바퀴 잠금',
+                        targetWord,
+                        actorId: socket.id,
+                        actorName: playerName,
+                        wasCalled,
+                        timedOut
+                    });
+                    io.to(roomId).emit('locked words updated', room.lockedWords);
+                    if (wasCalled) {
+                        io.to(roomId).emit('server called numbers', room.calledNumbers);
+                        broadcastBingoProgress(io, room, roomId);
+                    }
+                    advanceTurnOrConsumeExtra(room, roomId, wasCalled ? 3400 : 2700);
+                };
+
+                // 1단계: 전원에게 이벤트 발동 알림 먼저 표시 (턴 타이머 정지)
+                io.to(roomId).emit('eraser picking', { actorId: socket.id, actorName: playerName });
+
+                // 2단계: 1.4초 후 발동자에게 단어 선택권 부여 + 10초 제한시간 시작
+                setTimeout(() => {
+                    if (!gameRooms[roomId] || !room.awaitingEraserWord || room.status !== 'PLAYING') return;
+                    room.eraserTimer = setTimeout(() => {
+                        if (!gameRooms[roomId] || !room.awaitingEraserWord || room.status !== 'PLAYING') return;
+                        room.awaitingEraserWord = false;
+                        const remainWords = (player.board || []).filter(
+                            w => !(room.lockedWords && room.lockedWords[w] !== undefined)
+                        );
+                        if (remainWords.length > 0) {
+                            const randomWord = remainWords[Math.floor(Math.random() * remainWords.length)];
+                            applyEraserWord(randomWord, true);
+                        } else {
+                            advanceTurnOrConsumeExtra(room, roomId, EVENT_POPUP_DELAY_MS);
+                        }
+                    }, 10000);
+
+                    io.to(socket.id).emit('select erase word', { words: availableWords, durationMs: 10000 });
+                }, 1400);
             } else {
-                io.to(roomId).emit('event happened', { type: 'none', icon: '😅', title: '실패', msg: '지울 단어가 없습니다.' });
-                passTurn(room, roomId, EVENT_POPUP_DELAY_MS);
+                io.to(roomId).emit('event happened', { type: 'none', icon: '', title: '칠판 지우개 실패', msg: '지울 단어 없음' });
+                advanceTurnOrConsumeExtra(room, roomId, EVENT_POPUP_DELAY_MS);
             }
         }
+    });
+
+    socket.on('erase word selected', (data) => {
+        const roomId = socket.roomId;
+        if (!roomId || !gameRooms[roomId]) return;
+        const room = gameRooms[roomId];
+
+        if (!room || room.status !== 'PLAYING' || room.mode !== 'bingo') return;
+        if (!room.awaitingEraserWord) return;
+        if (socket.id !== room.turnOrder[room.currentTurnIndex]) return;
+
+        const player = room.players[socket.id];
+        const targetWord = data && typeof data.word === 'string' ? data.word : '';
+        if (!targetWord || !player || !(player.board || []).includes(targetWord) || (room.lockedWords && room.lockedWords[targetWord] !== undefined)) {
+            socket.emit('action failed', '지울 수 있는 단어가 아닙니다.');
+            return;
+        }
+
+        if (room.eraserTimer) {
+            clearTimeout(room.eraserTimer);
+            room.eraserTimer = null;
+        }
+        room.awaitingEraserWord = false;
+
+        const idx = room.calledNumbers.indexOf(targetWord);
+        const wasCalled = idx !== -1;
+        if (wasCalled) room.calledNumbers.splice(idx, 1);
+
+        if (!room.lockedWords) room.lockedWords = {};
+        const activeCount = Math.max(1, (room.turnOrder || []).filter(id => room.players[id] && !room.players[id].isEliminated).length);
+        room.lockedWords[targetWord] = activeCount * 2 + 1;
+
+        io.to(roomId).emit('event happened', {
+            type: 'eraser',
+            icon: '',
+            title: '칠판 지우개',
+            msg: '단어 1개 2바퀴 잠금',
+            targetWord,
+            actorId: socket.id,
+            actorName: player.name,
+            wasCalled,
+            timedOut: false
+        });
+        io.to(roomId).emit('locked words updated', room.lockedWords);
+        if (wasCalled) {
+            io.to(roomId).emit('server called numbers', room.calledNumbers);
+            broadcastBingoProgress(io, room, roomId);
+        }
+        advanceTurnOrConsumeExtra(room, roomId, wasCalled ? 3400 : 2700);
     });
 
     socket.on('skip target selected', (data) => {
@@ -506,24 +679,36 @@ module.exports = (io, socket, gameRooms) => {
         room.players[targetId].skipCount += 1;
 
         io.to(roomId).emit('update user list', getSortedUserList(room));
-        io.to(roomId).emit('blackhole target confirmed', { targetName, timedOut: false });
-        io.to(roomId).emit('event happened', {
-            type: 'bomb', icon: '🕳️', title: '블랙홀!',
-            msg: `${senderName}님이 블랙홀을 소환하여\n${targetName}님을 빨아들였습니다!`
-        });
-        io.to(roomId).emit('system message', `🕳️ [이벤트] ${targetName}님이 블랙홀에 빠졌습니다. (누적 스킵: ${room.players[targetId].skipCount}회)`);
-        passTurn(room, roomId, EVENT_POPUP_DELAY_MS);
+        io.to(roomId).emit('blackhole target confirmed', { targetId, targetName, timedOut: false });
+        setTimeout(() => {
+            if (!gameRooms[roomId] || room.status !== 'PLAYING') return;
+            io.to(roomId).emit('event happened', {
+                type: 'bomb', icon: '', title: '결석 처리',
+                msg: `${targetName} 다음 턴 결석`,
+                targetId,
+                targetName,
+                actorName: senderName
+            });
+            advanceTurnOrConsumeExtra(room, roomId, 3200);
+        }, 550);
     });
 
-    socket.on('bingo declared', (data) => {
+    socket.on('bingo declared', () => {
+        if (isRateLimited(socket, 'bingo_declared', 300)) return;
         const roomId = socket.roomId;
         if (!roomId || !gameRooms[roomId]) return;
         const room = gameRooms[roomId];
         if (!room || room.status !== 'PLAYING' || room.mode !== 'bingo') return;
+        if (!room.players[socket.id]) return;
+
+        if (room.players[socket.id].skipCount > 0) {
+            socket.emit('action failed', '결석 상태에서는 빙고를 선언할 수 없습니다.');
+            return;
+        }
 
         const playerBoard = room.players[socket.id].board;
         if (checkBingoLines(playerBoard, room.calledNumbers) >= room.winLines) {
-            endGame(io, room, roomId, data.name);
+            endGame(io, room, roomId, room.players[socket.id].name);
         } else {
             socket.emit('action failed', `아직 ${room.winLines}줄 빙고가 아닙니다!`);
         }
@@ -531,7 +716,99 @@ module.exports = (io, socket, gameRooms) => {
 
     socket.on('cancel theme generation', () => {
         const roomId = socket.roomId;
-        if (!roomId) return;
-        io.to(roomId).emit('theme progress', { percent: 0, step: '취소됨' });
+        if (!roomId || !gameRooms[roomId]) return;
+        const room = gameRooms[roomId];
+        if (socket.id !== room.hostId) return;
+        const themeController = require('../controllers/themeController');
+        themeController.cancelRoomGeneration(roomId);
+        io.to(roomId).emit('theme progress', { percent: 0, step: '취소됨', canceled: true });
     });
 };
+
+/**
+ * 빙고 게임 진행/입력 중 플레이어 중도 이탈 시 턴/타이머/이벤트 락을 안전하게 복구한다.
+ */
+function handleBingoPlayerDisconnect(io, gameRooms, roomId, leavingSocketId) {
+    const room = gameRooms[roomId];
+    if (!room || room.mode !== 'bingo') return;
+
+    if (room.status === 'INPUTTING') {
+        if (typeof room._bingoCheckReady === 'function') {
+            room._bingoCheckReady();
+        } else {
+            updateReadyStatus(io, room, roomId);
+        }
+        return;
+    }
+
+    if (room.status !== 'PLAYING') return;
+
+    const order = room.turnOrder || [];
+    const leavingIndex = order.indexOf(leavingSocketId);
+    const wasCurrentTurn = leavingIndex !== -1 && leavingIndex === (room.currentTurnIndex || 0);
+
+    room.turnOrder = order.filter(id => id !== leavingSocketId);
+
+    if (room.turnOrder.length === 0) {
+        if (room.turnTimer) { clearTimeout(room.turnTimer); room.turnTimer = null; }
+        if (room.blackholeTimer) { clearTimeout(room.blackholeTimer); room.blackholeTimer = null; }
+        if (room.eraserTimer) { clearTimeout(room.eraserTimer); room.eraserTimer = null; }
+        room.awaitingBlackholeTarget = false;
+        room.awaitingEraserWord = false;
+        room.timeWarpRemaining = 0;
+        return;
+    }
+
+    // 이탈자 위치에 따라 currentTurnIndex 보정 (다음 사람 턴 스킵 및 OOB 방지)
+    if (leavingIndex !== -1 && leavingIndex <= (room.currentTurnIndex || 0)) {
+        room.currentTurnIndex = (room.currentTurnIndex || 0) - 1;
+    }
+    if (room.currentTurnIndex >= room.turnOrder.length) {
+        room.currentTurnIndex = room.turnOrder.length - 1;
+    }
+
+    if (wasCurrentTurn) {
+        if (room.turnTimer) { clearTimeout(room.turnTimer); room.turnTimer = null; }
+        if (room.blackholeTimer) { clearTimeout(room.blackholeTimer); room.blackholeTimer = null; }
+        if (room.eraserTimer) { clearTimeout(room.eraserTimer); room.eraserTimer = null; }
+        room.awaitingBlackholeTarget = false;
+        room.awaitingEraserWord = false;
+        room.timeWarpRemaining = 0;
+
+        if (typeof room._bingoPassTurn === 'function') {
+            room._bingoPassTurn();
+        } else {
+            room.currentTurnIndex = ((room.currentTurnIndex || 0) + 1) % room.turnOrder.length;
+            const nextId = room.turnOrder[room.currentTurnIndex];
+            if (nextId && room.players[nextId]) {
+                io.to(roomId).emit('turn update', {
+                    currentTurnId: nextId,
+                    currentTurnName: room.players[nextId].name,
+                    turnTimeLimit: room.turnTimeLimit || 0,
+                    turnOrder: room.turnOrder,
+                    eventDelayMs: 0,
+                    extraTurns: 0
+                });
+            }
+        }
+    }
+
+    broadcastBingoProgress(io, room, roomId);
+}
+
+/**
+ * 빙고 방의 진행 타이머 및 이벤트 대기 상태를 일괄 초기화한다.
+ */
+function clearBingoTimers(room) {
+    if (!room) return;
+    if (room.numberInterval) { clearInterval(room.numberInterval); room.numberInterval = null; }
+    if (room.turnTimer) { clearTimeout(room.turnTimer); room.turnTimer = null; }
+    if (room.blackholeTimer) { clearTimeout(room.blackholeTimer); room.blackholeTimer = null; }
+    if (room.eraserTimer) { clearTimeout(room.eraserTimer); room.eraserTimer = null; }
+    room.awaitingBlackholeTarget = false;
+    room.awaitingEraserWord = false;
+    room.timeWarpRemaining = 0;
+}
+
+module.exports.handleBingoPlayerDisconnect = handleBingoPlayerDisconnect;
+module.exports.clearBingoTimers = clearBingoTimers;

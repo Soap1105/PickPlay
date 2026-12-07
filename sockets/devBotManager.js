@@ -2,12 +2,19 @@ const fs = require('fs');
 const path = require('path');
 const { io: Client } = require('socket.io-client');
 const { checkBingoLines } = require('./bingoHelpers');
+const { getSortedUserList, updateReadyStatus } = require('./utils');
 
 // 폭탄 돌리기 단어 DB 로드
 let bombWordsData = [];
 try {
     const dataPath = path.join(__dirname, '../data/bombWords.json');
-    bombWordsData = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    const rawBomb = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    bombWordsData = Array.isArray(rawBomb)
+        ? rawBomb.map(item => ({
+            ...item,
+            words: Array.isArray(item.words) ? item.words.filter(w => typeof w === 'string' && !w.startsWith('//')) : []
+        }))
+        : [];
 } catch (err) {
     bombWordsData = [{ category: '기본 과일', words: ['사과', '바나나', '포도', '딸기', '수박', '참외', '복숭아', '자두'] }];
 }
@@ -21,39 +28,32 @@ try {
     liarWordsData = [];
 }
 
+// 라이어 게임 고품질 봇 대사 DB 로드 (제시어 맞춤형 힌트 & 카테고리 블러핑)
+let liarBotHintsData = { categories: {}, generic_bluff: [] };
+try {
+    const hintsPath = path.join(__dirname, '../data/liarBotHints.json');
+    liarBotHintsData = JSON.parse(fs.readFileSync(hintsPath, 'utf8'));
+} catch (err) {
+    console.error('liarBotHints.json 로드 실패', err);
+}
+
 const BOT_NAMES = ['알파봇', '베타봇', '감마봇', '델타봇', '네오봇', '제타봇', '오메가봇'];
-const BOT_COLORS = ['#55B4E0', '#50C9A0', '#A78BFA', '#F472B6', '#FBBF24', '#4ADE80', '#F87171'];
+const BOT_COLORS = ['#3B82F6', '#22C55E', '#8B5CF6', '#EC4899', '#FACC15', '#EF4444', '#B47B56'];
 const BOT_COSTUMES = [
-    ['crown'],
-    ['sunglasses'],
-    ['halo'],
-    ['cap'],
-    ['ribbon'],
-    [' glasses'],
+    ['hat_crown', 'face_grin'],
+    ['glasses_pixel', 'face_cat_mouth'],
+    ['hat_frog', 'face_frieren'],
+    ['hat_detective', 'eyes_monocle'],
+    ['hat_koishi', 'eyes_blush', 'face_cat_mouth'],
+    ['hat_marisa'],
+    ['hat_sprout', 'eyes_round'],
+    ['eyes_bandaid', 'body_bowtie'],
+    ['hat_crown', 'body_bowtie'],
     []
 ];
 
-const CITIZEN_HINTS = [
-    '주변에서 꽤 흔하게 접할 수 있는 것 같아요.',
-    '특징이 뚜렷해서 다들 바로 떠올리실 듯합니다.',
-    '생각보다 호불호가 크게 갈리지 않는 편이에요.',
-    '일상생활이나 미디어에서 자주 본 기억이 나네요.',
-    '이름만 들어도 어떤 느낌인지 바로 감이 옵니다.',
-    '계절이나 상황에 상관없이 꾸준히 언급되는 대상이에요.',
-    '특유의 이미지가 확실해서 설명하기 조심스럽네요.',
-    '비슷한 종류 중에서도 인지도가 꽤 높은 편입니다.',
-    '어릴 때부터 익숙하게 알고 있던 거라 반갑네요.',
-    '한 번쯤은 직접 경험해봤거나 자세히 본 적이 있을 거예요.'
-];
-
-const LIAR_BLUFF_HINTS = [
-    '음, 다들 생각하시는 그 이미지가 맞는 것 같아요.',
-    '너무 구체적으로 말하면 라이어가 눈치챌까 봐 아끼겠습니다.',
-    '앞분들이 말씀하신 특징에 저도 공감하는 편이에요.',
-    '생각보다 범위가 넓을 수 있는데 대표적인 걸 떠올려보세요.',
-    '어렵지 않은 제시어라 금방 구분할 수 있을 것 같습니다.',
-    '자주 접하는 거라 딱히 덧붙일 설명이 많지 않네요.'
-];
+// 방별 사용된 대사 풀 (7명 봇 1·2차 14회 전역 중복 0% 보장)
+const liarRoomUsedDescs = {};
 
 // 방별 활성화된 봇 인스턴스 저장소: roomId -> { bots: [], difficulty: 'normal' }
 const activeRoomBots = {};
@@ -110,18 +110,41 @@ function chooseBestBingoWord(board, calledNumbers, lockedWords = {}) {
     return bestIdx !== -1 ? board[bestIdx] : null;
 }
 
+let serverListeningPort = null;
+
+function setServerPort(port) {
+    serverListeningPort = port;
+}
+
+function getActualServerPort() {
+    return serverListeningPort || process.env.PORT || 80;
+}
+
 function createBotInstance(roomId, botIndex, gameRooms, difficulty = 'normal') {
-    const port = process.env.PORT || 80;
-    const url = `http://127.0.0.1:${port}`;
+    const port = getActualServerPort();
+    // 3300 포트(학내 서버) 등 HTTPS 환경 대응
+    const isHttps = (port === 3300 || port === 443 || String(process.env.PORT) === '3300');
+    const protocol = isHttps ? 'https' : 'http';
+    const host = isHttps ? 'infognu.ansan.ac.kr' : '127.0.0.1';
+    const url = `${protocol}://${host}:${port}`;
     const botName = BOT_NAMES[botIndex % BOT_NAMES.length];
-    const botColor = BOT_COLORS[botIndex % BOT_COLORS.length];
+    
+    // 현재 방에 이미 존재하는 플레이어들의 색상을 확인하여 중복 회피
+    const room = gameRooms ? gameRooms[roomId] : null;
+    const usedColors = new Set(room && room.players ? Object.values(room.players).map(p => p.color).filter(Boolean) : []);
+    const botColor = BOT_COLORS.find(c => !usedColors.has(c)) || BOT_COLORS[botIndex % BOT_COLORS.length];
     const botCostume = BOT_COSTUMES[botIndex % BOT_COSTUMES.length];
     const clientId = `devbot_${roomId}_${botIndex}_${Date.now()}`;
 
     const botSocket = Client(url, {
         reconnection: false,
         forceNew: true,
-        transports: ['websocket']
+        transports: ['websocket', 'polling'],
+        rejectUnauthorized: false // HTTPS 인증서 보안 에러 자동 통과
+    });
+
+    botSocket.on('connect_error', (err) => {
+        console.error(`[DEV BOT] ${botName} 소켓 연결 실패 (대상: ${url}):`, err.message);
     });
 
     const state = {
@@ -252,23 +275,41 @@ function createBotInstance(roomId, botIndex, gameRooms, difficulty = 'normal') {
     botSocket.on('turn update', (data) => {
         if (!data || data.currentTurnId !== botSocket.id) return;
 
-        // 첫 턴 팝업이나 이벤트 팝업 지연을 고려해 1.3~2.2초 후 액션
+        const initialRoom = gameRooms[roomId];
+        // 1) 게임 시작 첫 턴: 클라이언트 3초 카운트다운 연출(3.5초)이 끝난 뒤에 단어 선택하도록 보정
+        const isGameStartFirstTurn = initialRoom && (!initialRoom.calledNumbers || initialRoom.calledNumbers.length === 0);
+        // 2) 시간 왜곡 2번째 턴(추가 단어 선택): 이미 팝업은 끝났으므로 일반보다 빠른 0.8~1.3초 후 선택
+        const isTimeWarpSecondTurn = data.isTimeWarp === true;
+        // 3) 4종 이벤트(자리바꾸기, 야간자율학습, 결석처리, 칠판지우개) 팝업 노출 대기 시간 동기화
+        const eventWaitMs = data.eventDelayMs || ((initialRoom && initialRoom.timeWarpRemaining > 0 && !isTimeWarpSecondTurn) ? 2200 : 0);
+
+        let delay;
+        if (eventWaitMs > 0) {
+            delay = eventWaitMs + randInt(700, 1300);
+        } else if (isTimeWarpSecondTurn) {
+            delay = randInt(800, 1300);
+        } else if (isGameStartFirstTurn) {
+            delay = randInt(4800, 5500);
+        } else {
+            delay = randInt(1200, 2000);
+        }
+
         addTimer(() => {
             const room = gameRooms[roomId];
             if (!room || room.mode !== 'bingo' || room.status !== 'PLAYING') return;
             if (room.turnOrder[room.currentTurnIndex] !== botSocket.id) return;
 
+            const player = room.players[botSocket.id];
+            const isAbsent = !!(player && player.skipCount > 0);
             const lines = checkBingoLines(state.bingoBoard, room.calledNumbers || []);
-            if (lines >= (room.winLines || state.winLines)) {
+            if (!isAbsent && lines >= (room.winLines || state.winLines)) {
                 botSocket.emit('bingo declared', { name: botName });
                 return;
             }
 
-            // [사람다운 이벤트 플레이] 기회가 있고 이벤트 모드 ON이면 35% 확률로 이벤트 우선 사용
-            const player = room.players[botSocket.id];
             const maxEvents = Math.max(0, (room.winLines || state.winLines) - 1);
             const usedEvents = (player && player.usedEventCount) || 0;
-            const canUseEvent = room.useEvents && (Math.min(lines, maxEvents) > usedEvents);
+            const canUseEvent = room.useEvents && (Math.min(lines, maxEvents) > usedEvents) && !isTimeWarpSecondTurn;
 
             if (canUseEvent && Math.random() < 0.35) {
                 botSocket.emit('trigger event');
@@ -279,36 +320,46 @@ function createBotInstance(roomId, botIndex, gameRooms, difficulty = 'normal') {
             if (word) {
                 botSocket.emit('theme word selected', { roomId: roomId, word: word });
             }
-        }, randInt(1300, 2200));
+        }, delay);
     });
 
     botSocket.on('select skip target', (data) => {
-        if (data && Array.isArray(data.candidates) && data.candidates.length > 0) {
+        if (!data || data.actorId !== botSocket.id) return;
+        if (Array.isArray(data.candidates) && data.candidates.length > 0) {
             addTimer(() => {
                 const room = gameRooms[roomId];
                 let bestTargetId = data.candidates[0].id;
 
-                // 인간 유저이거나 빙고 줄 수가 높은 플레이어를 지능적으로 우선 타겟팅
-                if (room && room.players) {
-                    let maxScore = -1;
+                // 인간/봇 차별 가산점 없이 공정하게 타겟 선정 (70% 확률로 최다 빙고 줄 선두 그룹 중 무작위, 30% 완전 무작위)
+                if (room && room.players && Math.random() < 0.7) {
+                    let maxLines = -1;
+                    let topCandidates = [];
                     data.candidates.forEach(c => {
                         const targetPlayer = room.players[c.id];
-                        if (targetPlayer) {
-                            const bLines = checkBingoLines(targetPlayer.board || [], room.calledNumbers || []);
-                            const isHuman = !botSocketIds.has(c.id);
-                            const score = bLines + (isHuman ? 2 : 0);
-                            if (score > maxScore) {
-                                maxScore = score;
-                                bestTargetId = c.id;
-                            }
+                        const bLines = targetPlayer ? checkBingoLines(targetPlayer.board || [], room.calledNumbers || []) : 0;
+                        if (bLines > maxLines) {
+                            maxLines = bLines;
+                            topCandidates = [c.id];
+                        } else if (bLines === maxLines) {
+                            topCandidates.push(c.id);
                         }
                     });
+                    bestTargetId = topCandidates[Math.floor(Math.random() * topCandidates.length)];
                 } else {
                     bestTargetId = data.candidates[Math.floor(Math.random() * data.candidates.length)].id;
                 }
 
                 botSocket.emit('skip target selected', { targetId: bestTargetId });
             }, randInt(900, 1600));
+        }
+    });
+
+    botSocket.on('select erase word', (data) => {
+        if (data && Array.isArray(data.words) && data.words.length > 0) {
+            addTimer(() => {
+                const chosen = data.words[Math.floor(Math.random() * data.words.length)];
+                botSocket.emit('erase word selected', { word: chosen });
+            }, randInt(800, 1400));
         }
     });
 
@@ -327,24 +378,167 @@ function createBotInstance(roomId, botIndex, gameRooms, difficulty = 'normal') {
         state.isLiar = !!data.isLiar;
         state.liarCategory = data.category || '';
         state.liarWord = data.word || '';
+        state.usedLiarHints = [];
+        // 라운드 시작 시 방 전역 대사 저장소 초기화 (첫 봇이 감지 시)
+        if (!liarRoomUsedDescs[roomId] || liarRoomUsedDescs[roomId].roundTime !== data.roundStartTime) {
+            liarRoomUsedDescs[roomId] = {
+                used: new Set(),
+                timestamp: Date.now()
+            };
+        }
+        // 봇 역할 확인 완료 자동 응답 (순차 체크)
+        const confirmDelay = 420 + (botIndex % 8) * 130;
+        addTimer(() => {
+            botSocket.emit('confirm liar role');
+        }, confirmDelay);
     });
 
     botSocket.on('liar next turn', (data) => {
         if (!data || !data.isMyTurn || data.playerId !== botSocket.id) return;
 
-        addTimer(() => {
-            const room = gameRooms[roomId];
-            if (!room || room.mode !== 'liar' || room.status !== 'submission') return;
+        const room = gameRooms[roomId];
+        if (!room || room.mode !== 'liar' || room.status !== 'submission') return;
 
-            let desc = '';
-            if (state.isLiar && state.liarWord === '?') {
-                desc = LIAR_BLUFF_HINTS[Math.floor(Math.random() * LIAR_BLUFF_HINTS.length)];
+        const currentLap = data.lap || (room.liarGame && room.liarGame.currentLap) || 1;
+        const category = state.liarCategory || (room.liarGame && room.liarGame.category) || '';
+        const word = state.liarWord || (state.isLiar ? '?' : (room.liarGame && room.liarGame.word)) || '';
+        const isLiarSecret = state.isLiar && word === '?'; // 클래식 모드 라이어
+
+        if (!liarRoomUsedDescs[roomId]) {
+            liarRoomUsedDescs[roomId] = { used: new Set(), timestamp: Date.now() };
+        }
+        const roomUsedSet = liarRoomUsedDescs[roomId].used;
+        const catData = liarBotHintsData.categories[category];
+
+        // ── 봇 발언 문장 결정 ──
+        let desc = '';
+
+        if (currentLap >= 2) {
+            // [2차 턴] 1차 발언들을 바탕으로 한 추리/반론/의심 연계
+            const submissionsByLap = room.liarGame?.submissionsByLap || {};
+            const players = room.players || {};
+
+            if (isLiarSecret) {
+                // 라이어의 2차 반론: 1차 시민 힌트에 슬쩍 묻어가거나 의심 방어
+                const liarRebuttals = [
+                    '1차 때 말씀하신 특징들 저도 다 잘 알고 공감해요.',
+                    '제가 설명을 좀 아꼈더니 의심받는데 저 진짜 시민이에요.',
+                    '다들 생각하시는 그 물건 맞고 저도 자주 접해요.',
+                    '앞선 분이 말씀하신 특징이 아주 정확한 포인트네요.',
+                    '괜히 오버해서 설명하다 라이어 될까 봐 조심스러웠어요.'
+                ];
+                const availableRebuttal = liarRebuttals.filter(r => !roomUsedSet.has(r));
+                desc = availableRebuttal.length > 0
+                    ? availableRebuttal[Math.floor(Math.random() * availableRebuttal.length)]
+                    : liarRebuttals[Math.floor(Math.random() * liarRebuttals.length)];
             } else {
-                const base = CITIZEN_HINTS[Math.floor(Math.random() * CITIZEN_HINTS.length)];
-                desc = base;
+                // 시민의 2차 추리: 1차 발언 중 라이어 의심자 지목 또는 단서 확인
+                const liarId = room.liarGame?.liarId;
+                // 라이어의 1차 발언이 존재하고 55% 확률로 라이어 1차 발언의 모호함을 찌름
+                let targetSuspectName = null;
+                if (liarId && submissionsByLap[liarId] && submissionsByLap[liarId][0] && Math.random() < 0.55) {
+                    targetSuspectName = players[liarId]?.name;
+                } else {
+                    // 다른 플레이어 1차 발언 중 한 명 랜덤 지목
+                    const otherPids = Object.keys(submissionsByLap).filter(pid => pid !== botSocket.id && submissionsByLap[pid]?.length > 0);
+                    if (otherPids.length > 0) {
+                        const randomPid = otherPids[Math.floor(Math.random() * otherPids.length)];
+                        targetSuspectName = players[randomPid]?.name;
+                    }
+                }
+
+                if (targetSuspectName && Math.random() < 0.65) {
+                    const suspectLines = [
+                        `${targetSuspectName}님 1차 설명이 너무 둘러대는 느낌이라 의심돼요.`,
+                        `${targetSuspectName}님 제시어 모르고 대충 맞장구치신 것 같네요.`,
+                        `${targetSuspectName}님 발언이 너무 흔한 말이라 라이어 같아요.`,
+                        `${targetSuspectName}님이 핵심 특징을 일부러 피해서 말씀하시네요.`
+                    ];
+                    const avSuspect = suspectLines.filter(s => !roomUsedSet.has(s));
+                    desc = avSuspect.length > 0 ? avSuspect[Math.floor(Math.random() * avSuspect.length)] : suspectLines[0];
+                } else {
+                    // 본인 제시어 심화 힌트 제공
+                    const hints = (catData && catData.hints && catData.hints[word]) || [];
+                    const unusedHints = hints.filter(h => !roomUsedSet.has(h) && !state.usedLiarHints.includes(h));
+                    if (unusedHints.length > 0) {
+                        desc = unusedHints[Math.floor(Math.random() * unusedHints.length)];
+                    } else {
+                        desc = '아까 다른 분 설명 들으니 확실히 시민분들이 맞네요.';
+                    }
+                }
             }
-            botSocket.emit('submit description', desc);
-        }, randInt(1200, 2200));
+        } else {
+            // [1차 턴] 제시어 고유 힌트 또는 라이어 블러핑
+            let hintPool = [];
+            if (isLiarSecret) {
+                if (catData && Array.isArray(catData.bluff)) hintPool.push(...catData.bluff);
+                if (Array.isArray(liarBotHintsData.generic_bluff)) hintPool.push(...liarBotHintsData.generic_bluff);
+            } else {
+                if (catData && catData.hints && Array.isArray(catData.hints[word])) {
+                    hintPool.push(...catData.hints[word]);
+                }
+                if (catData && Array.isArray(catData.bluff)) hintPool.push(...catData.bluff);
+            }
+
+            if (hintPool.length === 0) {
+                hintPool = [
+                    '어릴 때부터 익숙하게 알고 있던 대상이에요.',
+                    '특징이 뚜렷해서 다들 바로 떠올리실 듯해요.',
+                    '일상생활이나 미디어에서 자주 본 기억이 나요.',
+                    '이름만 들어도 어떤 느낌인지 바로 감이 와요.',
+                    '비슷한 종류 중에서도 인지도가 꽤 높은 편이에요.'
+                ];
+            }
+
+            let available = hintPool.filter(h => !roomUsedSet.has(h));
+            if (available.length === 0) available = hintPool.filter(h => !state.usedLiarHints.includes(h));
+            if (available.length === 0) available = hintPool;
+
+            desc = available[Math.floor(Math.random() * available.length)];
+        }
+
+        // 40자 안전 제한 (39자 컷)
+        if (desc.length > 39) desc = desc.slice(0, 39);
+        roomUsedSet.add(desc);
+        if (!Array.isArray(state.usedLiarHints)) state.usedLiarHints = [];
+        state.usedLiarHints.push(desc);
+
+        // ── 봇별 인간다운 가변 고민 시간 (2.5초 ~ 6.5초) 및 실시간 타이핑 연출 ──
+        // 봇마다 고민하는 시간 분산 (성향 차이 부여)
+        const thinkDelay = randInt(1800, 4800);
+
+        addTimer(() => {
+            const curRoom = gameRooms[roomId];
+            if (!curRoom || curRoom.mode !== 'liar' || curRoom.status !== 'submission') return;
+            const turnOrder = curRoom.liarGame?.turnOrder || [];
+            const curIdx = curRoom.liarGame?.currentTurnIndex || 0;
+            if (turnOrder[curIdx] !== botSocket.id) return;
+
+            // 실시간 타이핑 시뮬레이션 (글자당 70ms~130ms)
+            let typedLen = 0;
+            const charDelay = randInt(70, 120);
+
+            function typeNextChar() {
+                const checkRoom = gameRooms[roomId];
+                if (!checkRoom || checkRoom.mode !== 'liar' || checkRoom.status !== 'submission') return;
+                if (checkRoom.liarGame?.turnOrder[checkRoom.liarGame.currentTurnIndex] !== botSocket.id) return;
+
+                typedLen++;
+                const partial = desc.slice(0, typedLen);
+                botSocket.emit('liar desc typing', partial);
+
+                if (typedLen < desc.length) {
+                    addTimer(typeNextChar, charDelay);
+                } else {
+                    // 타이핑 완료 후 0.4초 숨고르고 제출
+                    addTimer(() => {
+                        botSocket.emit('submit description', desc);
+                    }, 400);
+                }
+            }
+
+            typeNextChar();
+        }, thinkDelay);
     });
 
     botSocket.on('liar voting phase start', () => {
@@ -356,8 +550,8 @@ function createBotInstance(roomId, botIndex, gameRooms, difficulty = 'normal') {
             if (candidates.length === 0) return;
 
             let targetId = candidates[Math.floor(Math.random() * candidates.length)];
-            // [밸런스 패치] 시민 봇의 컨닝 투표율 너프 (기존 55% -> 18%) 및 자연스러운 분산 투표
             if (!state.isLiar && room.liarGame.liarId && candidates.includes(room.liarGame.liarId)) {
+                // [밸런스 패치] 시민 봇의 컨닝 투표율 너프 (기존 55% -> 18%) 및 자연스러운 분산 투표
                 const roll = Math.random();
                 if (roll < 0.18) {
                     // 18% 확률로 실제 라이어 지목
@@ -382,16 +576,66 @@ function createBotInstance(roomId, botIndex, gameRooms, difficulty = 'normal') {
 
         const room = gameRooms[roomId];
         const realWord = room && room.liarGame ? room.liarGame.word : '사과';
-        // [밸런스 패치] 20% 확률로만 정답 추리, 80% 확률로 같은 카테고리의 다른 단어 제출 (과도한 승률 억제)
-        let guessWord = realWord;
-        if (Math.random() >= 0.20 && liarWordsData.length > 0) {
-            const catObj = liarWordsData.find(c => c.category === data.category);
-            if (catObj && Array.isArray(catObj.words)) {
-                const others = catObj.words.filter(w => w !== realWord);
-                if (others.length > 0) {
-                    guessWord = others[Math.floor(Math.random() * others.length)];
+        const category = data.category || (room && room.liarGame ? room.liarGame.category : '');
+
+        // ── [1·2차 단어 단서 종합 스코어링 추리] ──
+        // 시민들이 발언한 모든 문장 수집
+        const allDescs = [];
+        if (room && room.liarGame) {
+            const submissions = room.liarGame.submissionsByLap || {};
+            for (let pid in submissions) {
+                if (pid !== botSocket.id && Array.isArray(submissions[pid])) {
+                    allDescs.push(...submissions[pid]);
                 }
             }
+        }
+        const combinedText = allDescs.join(' ');
+
+        // 같은 카테고리 내 단어 후보들 로드
+        let candidateWords = [];
+        const catObj = liarWordsData.find(c => c.category === category);
+        if (catObj && Array.isArray(catObj.words)) {
+            candidateWords = [...catObj.words];
+        } else {
+            candidateWords = [realWord];
+        }
+
+        // 각 후보 단어별 단서 힌트 DB와의 키워드 매칭 점수 계산
+        const catHints = liarBotHintsData.categories[category]?.hints || {};
+        let bestWord = realWord;
+        let bestScore = -1;
+
+        candidateWords.forEach(w => {
+            let score = 0;
+            // 1. 단어명 자체가 시민 발언에 실수로 언급되었는지 체크
+            if (combinedText.includes(w)) score += 50;
+
+            // 2. 단어의 고유 힌트 문장 속 핵심 키워드가 시민 발언에 얼마나 일치하는지 종합
+            const hints = catHints[w] || [];
+            hints.forEach(h => {
+                // 힌트 문장에서 2글자 이상 핵심 명사/키워드 추출
+                const keywords = h.split(/[\s,.]+/).filter(k => k.length >= 2);
+                keywords.forEach(kw => {
+                    if (combinedText.includes(kw)) {
+                        score += 5;
+                    }
+                });
+            });
+
+            // 약간의 인간적 직관/오차 노이즈 (0~3점)
+            score += Math.random() * 3;
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestWord = w;
+            }
+        });
+
+        // 종합 스코어링 결과 채택 (단서가 쌓였으면 높은 확률로 단서 1위 단어 선택)
+        let guessWord = bestWord;
+        // 단서 점수가 너무 낮거나 단서가 없으면 카테고리 후보 중 랜덤 선택
+        if (bestScore <= 3 && candidateWords.length > 0) {
+            guessWord = candidateWords[Math.floor(Math.random() * candidateWords.length)];
         }
 
         // 실시간 타이핑 연출 후 제출
@@ -551,6 +795,19 @@ function clearBotsInRoom(roomId) {
     return count;
 }
 
+function removeSingleBot(roomId, botSocketId) {
+    const entry = activeRoomBots[roomId];
+    if (!entry) return false;
+    const botIdx = entry.bots.findIndex(b => b.socket && b.socket.id === botSocketId);
+    if (botIdx === -1) return false;
+    const [bot] = entry.bots.splice(botIdx, 1);
+    bot.destroy();
+    if (entry.bots.length === 0) {
+        delete activeRoomBots[roomId];
+    }
+    return true;
+}
+
 function getBotSocketIds(roomId) {
     const entry = activeRoomBots[roomId];
     if (!entry) return new Set();
@@ -574,8 +831,41 @@ function handleBotChatCommand(io, socket, gameRooms, rawText) {
     const arg = (parts[1] || '3').toLowerCase();
 
     if (arg === 'clear' || arg === 'off' || arg === '0') {
+        const entry = activeRoomBots[roomId];
+        let botIds = [];
+        if (entry && entry.bots) {
+            botIds = entry.bots.map(b => b.socket && b.socket.id).filter(Boolean);
+        }
         const removed = clearBotsInRoom(roomId);
+
+        // 방 상태 객체에서 봇 소켓 ID 동기 삭제
+        botIds.forEach(bId => {
+            if (room.players && room.players[bId]) {
+                delete room.players[bId];
+            }
+            if (room.slots) {
+                const sIdx = room.slots.indexOf(bId);
+                if (sIdx !== -1) room.slots[sIdx] = null;
+            }
+            if (room.joinOrder) {
+                room.joinOrder = room.joinOrder.filter(id => id !== bId);
+            }
+        });
+
+        io.to(roomId).emit('update user list', getSortedUserList(room));
+        updateReadyStatus(io, room, roomId);
         io.to(roomId).emit('system message', `[DEV] 테스트 봇 ${removed}명을 모두 퇴장시켰습니다.`);
+
+        // 최소 인원 검사: 게임 중/준비 중이었는데 인원이 2명 미만이면 즉시 중단
+        const remainingPlayers = Object.keys(room.players || {}).length;
+        if (remainingPlayers < 2 && (room.status === 'PLAYING' || room.status === 'INPUTTING')) {
+            room.status = 'WAITING';
+            room.gameStarted = false;
+            io.to(roomId).emit('game status update', { started: false });
+            io.to(roomId).emit('system message', '플레이어가 부족하여(2명 미만) 게임이 중단되었습니다.');
+            io.to(roomId).emit('game stopped insufficient', { minRequired: 2 });
+        }
+
         return true;
     }
 
@@ -621,6 +911,8 @@ function handleBotChatCommand(io, socket, gameRooms, rawText) {
 module.exports = {
     handleBotChatCommand,
     clearBotsInRoom,
-    getBotSocketIds
+    removeSingleBot,
+    getBotSocketIds,
+    setServerPort
 };
 

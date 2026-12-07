@@ -4,8 +4,6 @@
     const bombWordInput = document.getElementById('bomb-word-input');
     const bombThemeValue = document.getElementById('bomb-theme-value');
     const bombTypeBadge = document.getElementById('bomb-type-badge');
-    const bombTimerText = document.getElementById('bomb-timer-text');
-    const bombFuseFill = document.getElementById('bomb-fuse-fill');
     const bombUsedWordsList = document.getElementById('bomb-words-list');
 
     const bombCenterCore = document.getElementById('bomb-center-core');
@@ -16,7 +14,6 @@
     const bombExplodedBadge = document.getElementById('bomb-exploded-badge');
     const bombCoreLabel = document.getElementById('bomb-core-label');
     const bombCoreWord = document.getElementById('bomb-core-word');
-    const bombCoreOwnerName = document.getElementById('bomb-core-owner-name');
     const bombFloatingToken = document.getElementById('bomb-floating-token');
     const bombExplosionFx = document.getElementById('bomb-explosion-fx');
     const bombLaserSvg = document.getElementById('target-laser-svg');
@@ -28,6 +25,84 @@
     let suppressTurnReveal = false;
     let isPassHoldClient = false;
     let passHoldTimer = null;
+    let bombVictoryZoomTimer = null;
+    let bombVictoryModalTimer = null;
+
+    function clearBombVictoryState() {
+        if (bombVictoryZoomTimer) {
+            clearTimeout(bombVictoryZoomTimer);
+            bombVictoryZoomTimer = null;
+        }
+        if (bombVictoryModalTimer) {
+            clearTimeout(bombVictoryModalTimer);
+            bombVictoryModalTimer = null;
+        }
+        const arenaEl = document.getElementById('bomb-arena');
+        if (arenaEl) {
+            arenaEl.classList.remove('bomb-victory-zoom');
+            arenaEl.style.removeProperty('--bomb-tx');
+            arenaEl.style.removeProperty('--bomb-ty');
+            arenaEl.style.removeProperty('--bomb-zoom-start');
+            arenaEl.style.removeProperty('--bomb-zoom-end');
+        }
+        document.querySelectorAll('#bomb-arena-players .arena-player-slot.bomb-winner-focus').forEach(el => {
+            el.classList.remove('bomb-winner-focus');
+        });
+        if (bombContainer) {
+            bombContainer.classList.remove('bomb-victory-active');
+            bombContainer.querySelectorAll('.bomb-victory-vignette, .bomb-victory-banner').forEach(el => el.remove());
+        }
+    }
+
+    function playBombArenaVictory(winner) {
+        if (!bombContainer) return;
+        const arenaEl = document.getElementById('bomb-arena');
+        if (!arenaEl) return;
+
+        const winnerId = winner && winner.id ? winner.id : null;
+        const winnerSlot = winnerId
+            ? document.querySelector(`#bomb-arena-players .arena-player-slot[data-player-id="${winnerId}"]`)
+            : null;
+
+        arenaEl.classList.remove('bomb-victory-zoom');
+        void arenaEl.offsetWidth;
+
+        if (winnerSlot) {
+            const arenaRect = arenaEl.getBoundingClientRect();
+            const slotRect = winnerSlot.getBoundingClientRect();
+            const dx = (arenaRect.left + arenaRect.width / 2) - (slotRect.left + slotRect.width / 2);
+            const dy = (arenaRect.top + arenaRect.height / 2) - (slotRect.top + slotRect.height / 2);
+
+            arenaEl.style.setProperty('--bomb-tx', `${dx.toFixed(1)}px`);
+            arenaEl.style.setProperty('--bomb-ty', `${dy.toFixed(1)}px`);
+            arenaEl.style.setProperty('--bomb-zoom-start', '2.38');
+            arenaEl.style.setProperty('--bomb-zoom-end', '2.62');
+            winnerSlot.classList.add('bomb-winner-focus');
+        } else {
+            arenaEl.style.setProperty('--bomb-tx', '0px');
+            arenaEl.style.setProperty('--bomb-ty', '0px');
+            arenaEl.style.setProperty('--bomb-zoom-start', '1.35');
+            arenaEl.style.setProperty('--bomb-zoom-end', '1.48');
+        }
+        arenaEl.classList.add('bomb-victory-zoom');
+        bombContainer.classList.add('bomb-victory-active');
+
+        bombContainer.querySelectorAll('.bomb-victory-vignette, .bomb-victory-banner').forEach(el => el.remove());
+        const vignette = document.createElement('div');
+        vignette.className = 'bomb-victory-vignette';
+        bombContainer.appendChild(vignette);
+
+        const banner = document.createElement('div');
+        banner.className = 'bomb-victory-banner';
+        const safeWinnerName = window.escapeHtml
+            ? window.escapeHtml((winner && winner.name) ? winner.name : '생존자')
+            : ((winner && winner.name) ? winner.name : '생존자');
+        banner.innerHTML = `
+            <span class="bomb-victory-tag">LAST SURVIVOR</span>
+            <div class="bomb-victory-name">${safeWinnerName} 최후의 1인!</div>
+        `;
+        bombContainer.appendChild(banner);
+    }
 
     const bombResultMsg = document.getElementById('bomb-result-msg');
     const bombResultHintBox = document.getElementById('bomb-result-hint-box');
@@ -44,6 +119,7 @@
     let localIsHost = false;
     let currentBombUsers = [];
     let bombMaxHearts = 3;
+    const activeKnockbackMoodMap = {};
     let activeBubbleEntry = null; // { playerId, word }
     let usedWordsHistory = [];
     let currentTypingState = null; // { playerId, text }
@@ -52,12 +128,14 @@
     let currentTimeLeft = 30;
     let redThreshold = 4;
     let fastThreshold = 9;
+    let currentBombPhase = 'normal';
+    let currentIsSuperBomb = false;
     let dockErrorTimer = null;
     let coreImpactTimer = null;
     let countdownLockTimer = null;
     let isCountingDownClient = false;
     let lastTypingEmitTime = 0;
-    let lastBombSettings = { hearts: 3, subMode: 'random', showTimer: true, timerRange: 'medium', selectedCategories: [] };
+    let lastBombSettings = { hearts: 3, subMode: 'random', timerRange: 'medium', selectedCategories: [] };
 
     const HEART_SVG_PATH = '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>';
 
@@ -71,25 +149,147 @@
         return html;
     }
 
-    // 와이드 스타디움 타원: 좌우는 넓게(455px), 상하는 압축(162px)하여 12시 말풍선과 6시 하트가 위아래 UI와 절대 닿지 않도록 보장
-    function getArenaGeometry(index, total) {
-        const arenaEl = document.getElementById('bomb-arena');
-        const w = arenaEl ? arenaEl.clientWidth : 1100;
-        const h = arenaEl ? arenaEl.clientHeight : 520;
-        const cx = w / 2;
-        const cy = (h / 2) + 4;
-        const rx = Math.min(w * 0.42, 455);
-        const ry = Math.min(h * 0.33, 162);
+    const prevArenaCoords = new Map();
+    const eliminatedOrder = [];
+    const burnedOutIds = new Set();
 
-        const angle = (Math.PI / 2) + (2 * Math.PI * index / Math.max(1, total));
-        const x = cx + rx * Math.cos(angle);
-        // 본인(6시) 좌석은 추가로 아래로 내려 말풍선이 코어 위가 아닌 머리 위에 뜨도록 확보
-        const bottomSeatShift = (index === 0 && total > 1) ? 34 : 0;
-        const y = cy + ry * Math.sin(angle) + bottomSeatShift;
-        return { x, y, cx, cy, angle };
+    function renderEliminatedList(newlyAddedId = null) {
+        const panel = document.getElementById('bomb-eliminated-panel');
+        const listEl = document.getElementById('bomb-eliminated-list');
+        if (!panel || !listEl) return;
+        if (eliminatedOrder.length === 0) {
+            panel.style.display = 'none';
+            listEl.innerHTML = '';
+            return;
+        }
+        panel.style.display = 'flex';
+        listEl.innerHTML = eliminatedOrder.map((u, idx) => {
+            const safeName = window.escapeHtml ? window.escapeHtml(u.name) : u.name;
+            const color = u.color || '#FC944D';
+            const enterClass = (newlyAddedId && u.id === newlyAddedId) ? ' elim-chip-enter' : '';
+            return `<span class="elim-chip${enterClass}"><span class="elim-order">${idx + 1}</span><span class="elim-dot" style="background:${color};"></span><span class="elim-name">${safeName}</span></span>`;
+        }).join('');
     }
 
-    
+    function spawnBurningCorpse(user, fromPos, toPos) {
+        const fxLayer = document.getElementById('bomb-arena-corpse-fx');
+        if (!fxLayer) return;
+        const userColor = user.color || '#FC944D';
+        const mascotHtml = window.buildMascotSvg ? window.buildMascotSvg(userColor, user.costume || [], 'fall') : '';
+        const safeName = window.escapeHtml ? window.escapeHtml(user.name) : user.name;
+
+        const corpse = document.createElement('div');
+        corpse.className = 'arena-player-slot arena-burning-corpse';
+        if (toPos.isBackDead) corpse.classList.add('is-dead-back');
+        corpse.style.left = `${fromPos.x}px`;
+        corpse.style.top = `${fromPos.y}px`;
+        corpse.innerHTML = `
+            <div class="arena-avatar-wrap">
+                <div class="arena-avatar">${mascotHtml}</div>
+            </div>
+            <div class="arena-player-name">${safeName}</div>
+        `;
+        fxLayer.appendChild(corpse);
+        void corpse.offsetWidth; // 초기 위치(fromPos) 커밋 후 이동 transition 보장
+
+        requestAnimationFrame(() => {
+            corpse.style.left = `${toPos.x}px`;
+            corpse.style.top = `${toPos.y}px`;
+        });
+
+        setTimeout(() => {
+            const splash = document.createElement('div');
+            splash.className = 'arena-lava-splash';
+            splash.style.left = `${toPos.x}px`;
+            splash.style.top = `${toPos.y + 8}px`;
+            fxLayer.appendChild(splash);
+            corpse.classList.add('corpse-burning');
+            setTimeout(() => splash.remove(), 800);
+        }, 480);
+
+        setTimeout(() => {
+            corpse.remove();
+            if (!eliminatedOrder.some(e => e.id === user.id)) {
+                eliminatedOrder.push({ id: user.id, name: user.name, color: userColor });
+                renderEliminatedList(user.id);
+            }
+        }, 2250);
+    }
+
+    // 방향별 정밀 거리 보간: 풀피(코어 외곽) -> 피 1(절벽 끝 100%) -> 0 HP(용암 추락)
+    function getArenaGeometry(index, total, heartCount = bombMaxHearts, isGameActive = false) {
+        const arenaEl = document.getElementById('bomb-arena');
+        const plateauEl = arenaEl ? arenaEl.querySelector('.bomb-rock-plateau') : null;
+        const w = arenaEl ? arenaEl.clientWidth : 1100;
+        const h = arenaEl ? arenaEl.clientHeight : 520;
+        const pW = (plateauEl && plateauEl.clientWidth) ? plateauEl.clientWidth : Math.min(w * 0.92, 1088);
+        const pH = (plateauEl && plateauEl.clientHeight) ? plateauEl.clientHeight : h * 0.84;
+
+        const cx = w / 2;
+        const cy = h * 0.44;
+        // SVG 바위 윗면 폴리곤 비율 기준 (가로 45%, 세로 37%)
+        const topRx = pW * 0.45;
+        const topRy = pH * 0.37;
+
+        // 중앙 코어 크기 + 슬롯 크기 기반 최소 안전 반경 확보 (작은 모니터 겹침 방지)
+        const coreEl = document.getElementById('bomb-center-core');
+        const coreHalfW = coreEl ? (coreEl.offsetWidth / 2) : Math.min(130, w * 0.11);
+        const coreHalfH = coreEl ? (coreEl.offsetHeight / 2) : Math.min(54, h * 0.10);
+        const slotHalfW = Math.min(60, Math.max(40, w * 0.05));
+        const slotHalfH = Math.min(56, Math.max(36, h * 0.095));
+        const minSafeRx = coreHalfW + slotHalfW + 12;
+        const minSafeRy = coreHalfH + slotHalfH + 10;
+
+        const edgeRx = Math.max(topRx * 0.90, minSafeRx + 8);
+        const edgeRy = Math.max(topRy * 0.90, minSafeRy + 6);
+        const innerRx = Math.min(edgeRx * 0.94, Math.max(topRx * 0.62, minSafeRx));
+        const innerRy = Math.min(edgeRy * 0.94, Math.max(topRy * 0.68, minSafeRy));
+
+        const angle = (Math.PI / 2) + (2 * Math.PI * index / Math.max(1, total));
+        const cosVal = Math.cos(angle);
+        const sinVal = Math.sin(angle);
+
+        let rx = innerRx;
+        let ry = innerRy;
+        let isDeadPos = false;
+
+        if (isGameActive) {
+            if (heartCount <= 0) {
+                isDeadPos = true;
+                rx = topRx * 1.24;
+                // 앞면 3D 절벽 벽(pH * 0.528)을 완전히 넘어 용암 수면 위로 추락하도록 보정
+                ry = (sinVal < 0) ? topRy * 1.12 : pH * 0.54;
+            } else if (heartCount < bombMaxHearts) {
+                const denom = Math.max(1, bombMaxHearts - 1);
+                const t = Math.min(1, Math.max(0, (bombMaxHearts - heartCount) / denom));
+                rx = innerRx + (edgeRx - innerRx) * t;
+                ry = innerRy + (edgeRy - innerRy) * t;
+            }
+        }
+
+        const x = cx + rx * cosVal;
+        let y = cy + ry * sinVal;
+        if (isDeadPos && sinVal > 0) {
+            y = Math.min(y, h - 46);
+        }
+
+        const bubbleDir = (sinVal > 0.45) ? 'bottom' : 'top';
+
+        const isBackDead = isDeadPos && sinVal < -0.25;
+        return { x, y, cx, cy, angle, isBackDead, bubbleDir };
+    }
+
+    function getUserArenaPos(userId) {
+        const ordered = getOrderedUsersForArena(currentBombUsers);
+        const idx = ordered.findIndex(u => u.id === userId);
+        if (idx === -1) return null;
+        const heartCount = (window.bombHearts && window.bombHearts[userId] !== undefined)
+            ? window.bombHearts[userId]
+            : bombMaxHearts;
+        return getArenaGeometry(idx, ordered.length, heartCount, true);
+    }
+
+
     function stopLockOnMortarRoulette() {
         if (rouletteAnimTimer) {
             clearTimeout(rouletteAnimTimer);
@@ -167,6 +367,11 @@
         }
 
         flashCoreLabel('폭탄 대상 추첨 중', durationMs);
+        const targetSubReset = document.querySelector('.bomb-core-targeting-sub');
+        if (targetSubReset) {
+            targetSubReset.textContent = '첫 차례 고르는 중...';
+            targetSubReset.style.color = '';
+        }
 
         // 시간 배분: 스캔(감속) / 록온 정지 / 낙하
         const launchMs = Math.max(600, Math.round(durationMs * 0.2));
@@ -193,7 +398,7 @@
         function scanStep() {
             if (!rouletteAnimActive) return;
             const cand = candidates[(startCand + stepIdx) % n];
-            const pos = getArenaGeometry(cand.idx, ordered.length);
+            const pos = getUserArenaPos(cand.u.id) || getArenaGeometry(cand.idx, ordered.length);
             if (bombLaserLine) {
                 // 레이저가 코어 텍스트를 가로지르지 않고 코어 외곽 테두리에서 타깃으로 뻗어나가도록 시작점 산출
                 const dx = pos.x - cx;
@@ -223,7 +428,7 @@
         }
 
         const finalCand = candidates[targetCand];
-        const finalPos = getArenaGeometry(finalCand.idx, ordered.length);
+        const finalPos = getUserArenaPos(finalCand.u.id) || getArenaGeometry(finalCand.idx, ordered.length);
 
         function lockOn() {
             if (!rouletteAnimActive) return;
@@ -248,8 +453,8 @@
             }
             const targetSub = document.querySelector('.bomb-core-targeting-sub');
             if (targetSub) {
-                targetSub.textContent = 'LOCK-ON!';
-                targetSub.style.color = '#ef4444';
+                targetSub.textContent = `${finalCand.u.name} 님 선공!`;
+                targetSub.style.color = '#FACC15';
                 targetSub.style.fontWeight = '900';
             }
 
@@ -274,9 +479,9 @@
                 window.soundManager.playSfx('bombLaunch');
             }
 
-            const isLeft = Math.cos(finalPos.angle) < -0.2;
-            const destX = finalPos.x + (isLeft ? -54 : 54);
-            const destY = finalPos.y - 12;
+            const targetCoords = getBombTokenCoords(finalPos);
+            const destX = targetCoords.x;
+            const destY = targetCoords.y;
             const launchStart = performance.now();
 
             function frameArc(now) {
@@ -312,6 +517,18 @@
         scanStep();
     }
 
+    function getBombTokenCoords(pos) {
+        const arenaEl = document.getElementById('bomb-arena');
+        const scale = Math.max(0.75, Math.min(1.15, (arenaEl ? arenaEl.clientWidth : 960) / 960));
+        const cosVal = Math.cos(pos.angle);
+        const sinVal = Math.sin(pos.angle);
+        const isBottomCenter = (Math.abs(cosVal) < 0.25 && sinVal > 0.35);
+        const baseX = isBottomCenter ? 34 : 38;
+        const offsetX = Math.round(((Math.abs(cosVal) < 0.25) ? baseX : (cosVal > 0 ? -baseX : baseX)) * scale);
+        const offsetY = Math.round((isBottomCenter ? -26 : (sinVal > 0.35 ? -10 : 6)) * scale);
+        return { x: pos.x + offsetX, y: pos.y + offsetY };
+    }
+
     function positionBombAtPlayer(turnId) {
         if (!bombFloatingToken) return;
         const arenaEl = document.getElementById('bomb-arena');
@@ -324,24 +541,19 @@
             return;
         }
 
-        const ordered = getOrderedUsersForArena(currentBombUsers);
-        const idx = ordered.findIndex(u => u.id === turnId);
-        if (idx === -1) {
+        const pos = getUserArenaPos(turnId);
+        if (!pos) {
             bombFloatingToken.style.left = `${w / 2}px`;
             bombFloatingToken.style.top = `${h / 2}px`;
             return;
         }
 
-        const pos = getArenaGeometry(idx, ordered.length);
-        const isLeftSeat = Math.cos(pos.angle) < -0.2;
-        const offsetX = isLeftSeat ? -54 : 54;
-        const offsetY = -12;
-
-        bombFloatingToken.style.left = `${pos.x + offsetX}px`;
-        bombFloatingToken.style.top = `${pos.y + offsetY}px`;
+        const coords = getBombTokenCoords(pos);
+        bombFloatingToken.style.left = `${coords.x}px`;
+        bombFloatingToken.style.top = `${coords.y}px`;
     }
 
-    
+
     function getOrderedUsersForArena(users) {
         if (!users || users.length === 0) return [];
         const myIdx = users.findIndex(u => u.id === socket.id);
@@ -374,7 +586,7 @@
             if (bombCoreTargetingView) bombCoreTargetingView.style.display = 'flex';
             const targetSub = document.querySelector('.bomb-core-targeting-sub');
             if (targetSub) {
-                targetSub.textContent = '타깃 스캔 중...';
+                targetSub.textContent = '첫 차례 고르는 중...';
                 targetSub.style.color = '#cbd5e1';
                 targetSub.style.fontWeight = '700';
             }
@@ -395,9 +607,9 @@
         }
 
         let level = 'normal';
-        if (currentTimeLeft <= redThreshold) {
+        if (currentBombPhase === 'danger') {
             level = 'critical';
-        } else if (currentTimeLeft <= fastThreshold) {
+        } else if (currentBombPhase === 'fast') {
             level = 'fast';
         }
 
@@ -505,6 +717,9 @@
             bubbleEl.className = 'pod-last-word';
             bubbleEl.textContent = '';
         }
+        if (bubbleEl.textContent.length >= 8) {
+            bubbleEl.classList.add('is-long-word');
+        }
     }
 
     function refreshAllBubbles() {
@@ -518,12 +733,19 @@
 
     window.initBombUI = function (isHost) {
         localIsHost = isHost;
+        clearBombVictoryState();
         const setupArea = bombContainer.querySelector('.bomb-setup');
         const waitingArea = bombContainer.querySelector('.bomb-waiting');
         const playerUI = bombContainer.querySelector('.bomb-player-ui');
 
         window.currentBombTurnId = null;
-                activeBubbleEntry = null;
+        prevArenaCoords.clear();
+        eliminatedOrder.length = 0;
+        burnedOutIds.clear();
+        renderEliminatedList();
+        const corpseFxLayer = document.getElementById('bomb-arena-corpse-fx');
+        if (corpseFxLayer) corpseFxLayer.innerHTML = '';
+        activeBubbleEntry = null;
         usedWordsHistory = [];
         currentTypingState = null;
         rejectState = null;
@@ -541,12 +763,8 @@
         if (setupArea) setupArea.style.display = 'none';
         if (waitingArea) waitingArea.style.display = 'none';
 
-        if (window.gameType === 'bomb' && typeof showContainer === 'function') {
-            showContainer('lobby-container');
-            const stageSelection = document.getElementById('selection-stage');
-            const stageWaiting = document.getElementById('waiting-stage');
-            if (stageSelection) stageSelection.style.display = 'none';
-            if (stageWaiting) stageWaiting.style.display = 'flex';
+        if (window.gameType === 'bomb' && typeof window.returnToWaitingStage === 'function') {
+            window.returnToWaitingStage();
         }
 
         if (playerUI) playerUI.style.display = 'none';
@@ -555,7 +773,6 @@
         if (sidebar) sidebar.classList.remove('bomb-game-active');
 
         if (bombThemeValue) bombThemeValue.textContent = '--';
-        if (bombTimerText) bombTimerText.style.display = 'none';
         if (bombUsedWordsList) bombUsedWordsList.innerHTML = '';
 
         updateBombLobbySettingsUI(lastBombSettings);
@@ -589,45 +806,74 @@
         }
 
         ordered.forEach((user, index) => {
-            const pos = getArenaGeometry(index, ordered.length);
+            const heartCount = (window.bombHearts && window.bombHearts[user.id] !== undefined)
+                ? window.bombHearts[user.id]
+                : bombMaxHearts;
+            const isDead = isGameActive && heartCount <= 0;
+            const pos = getArenaGeometry(index, ordered.length, heartCount, isGameActive);
+            const prev = prevArenaCoords.get(user.id);
+
+            if (isDead) {
+                if (!burnedOutIds.has(user.id)) {
+                    burnedOutIds.add(user.id);
+                    if (prev && !prev.isDead) {
+                        spawnBurningCorpse(user, prev, pos);
+                    } else if (!eliminatedOrder.some(e => e.id === user.id)) {
+                        eliminatedOrder.push({ id: user.id, name: user.name, color: user.color || '#FC944D' });
+                    }
+                }
+                prevArenaCoords.set(user.id, { x: pos.x, y: pos.y, isDead: true });
+                return;
+            }
+
             const slot = document.createElement('div');
             slot.className = 'arena-player-slot';
             slot.dataset.playerId = user.id;
+            slot.classList.add(`bubble-${pos.bubbleDir}`);
 
             const isMe = (user.id === socket.id);
             if (isMe) slot.classList.add('is-me');
             if (isGameActive && !suppressTurnReveal && window.currentBombTurnId === user.id) slot.classList.add('is-turn');
+            if (isGameActive && heartCount === 1) slot.classList.add('is-low-hp');
             if (!suppressTurnReveal && justReceivedId === user.id) slot.classList.add('just-received');
-
-            const heartCount = (window.bombHearts && window.bombHearts[user.id] !== undefined)
-                ? window.bombHearts[user.id]
-                : bombMaxHearts;
-            const isDead = heartCount <= 0;
-            if (isGameActive && isDead) slot.classList.add('is-dead');
-
-
 
             const heartsHtml = isGameActive ? getHeartsSvgHtml(heartCount, bombMaxHearts) : '';
             const userColor = user.color || '#FC944D';
-            const mascotHtml = window.buildMascotSvg ? window.buildMascotSvg(userColor, user.costume || []) : '';
+            const moodEntry = activeKnockbackMoodMap[user.id];
+            const mascotMood = (moodEntry && moodEntry.until > Date.now()) ? moodEntry.mood : 'normal';
+            const mascotHtml = window.buildMascotSvg ? window.buildMascotSvg(userColor, user.costume || [], mascotMood) : '';
 
-            slot.style.left = `${pos.x}px`;
-            slot.style.top = `${pos.y}px`;
+            const safeName = window.escapeHtml ? window.escapeHtml(user.name) : user.name;
+            if (prev && (Math.abs(prev.x - pos.x) > 1 || Math.abs(prev.y - pos.y) > 1)) {
+                slot.style.left = `${prev.x}px`;
+                slot.style.top = `${prev.y}px`;
+                requestAnimationFrame(() => {
+                    slot.style.left = `${pos.x}px`;
+                    slot.style.top = `${pos.y}px`;
+                });
+            } else {
+                slot.style.left = `${pos.x}px`;
+                slot.style.top = `${pos.y}px`;
+            }
+
+            prevArenaCoords.set(user.id, { x: pos.x, y: pos.y, isDead: false });
+
             slot.innerHTML = `
                 <div class="pod-last-word"></div>
                 <div class="arena-avatar-wrap">
                     <div class="pod-shockwave"></div>
                     <div class="arena-avatar">${mascotHtml}</div>
-                    <div class="arena-dead-badge">탈락</div>
                 </div>
                 <div class="arena-player-name">
-                    ${isMe ? '<span class="pod-me-tag">ME</span>' : ''}${user.name}
+                    ${isMe ? '<span class="pod-me-tag">ME</span>' : ''}${safeName}
                 </div>
                 ${isGameActive ? `<div class="arena-hearts">${heartsHtml}</div>` : ''}
             `;
             arenaPlayers.appendChild(slot);
             refreshBubbleDOM(user.id);
         });
+
+        renderEliminatedList();
 
         positionBombAtPlayer(suppressTurnReveal ? null : window.currentBombTurnId);
     };
@@ -653,13 +899,11 @@
             const hHearts = parseInt(document.getElementById('bomb-hearts')?.value || '3');
             const hSubMode = document.getElementById('bomb-sub-mode')?.value || 'random';
             const hTimerRange = document.getElementById('bomb-timer-range')?.value || 'medium';
-            const hShowTimerStr = document.getElementById('bomb-show-timer')?.value || 'true';
 
             socket.emit('setup bomb game', {
                 hearts: hHearts,
                 subMode: hSubMode,
                 timerRange: hTimerRange,
-                showTimer: (hShowTimerStr === 'true'),
                 selectedCategories: window.bombSelectedCategories || []
             });
         });
@@ -732,14 +976,12 @@
             if (passedWord) {
                 bombCoreWord.textContent = passedWord;
                 bombCoreWord.classList.remove('empty');
+                bombCoreWord.classList.toggle('is-long-word', passedWord.length >= 9);
             } else {
                 bombCoreWord.textContent = '첫 단어 대기 중';
                 bombCoreWord.classList.add('empty');
+                bombCoreWord.classList.remove('is-long-word');
             }
-        }
-        if (bombCoreOwnerName) {
-            const holder = (currentBombUsers || []).find(u => u.id === holderId);
-            bombCoreOwnerName.textContent = (holder && !suppressTurnReveal) ? holder.name : '--';
         }
     }
 
@@ -770,7 +1012,7 @@
         const curR = roundCount || 1;
         if (isSuperBomb) {
             bombTypeBadge.className = 'bomb-type-badge is-super';
-            bombTypeBadge.textContent = curR >= 13 ? '슈퍼 폭탄 고정 (하트 -2)' : '슈퍼 폭탄 (하트 -2)';
+            bombTypeBadge.textContent = '슈퍼 폭탄 라운드';
         } else {
             bombTypeBadge.className = 'bomb-type-badge';
             const rem = (curR >= 13) ? 0 : (3 - (curR % 3));
@@ -812,10 +1054,6 @@
         const holder = (currentBombUsers || []).find(u => u.id === turnId);
         const holderName = holder ? holder.name : '플레이어';
 
-        if (bombCoreOwnerName) {
-            bombCoreOwnerName.textContent = suppressTurnReveal ? '--' : holderName;
-        }
-
         if (isCountingDownClient) {
             if (bombDockBox) bombDockBox.classList.remove('my-turn');
             if (bombTurnChip) {
@@ -827,7 +1065,7 @@
                 bombWordInput.value = '';
                 bombWordInput.placeholder = '잠시 후 게임이 시작됩니다...';
             }
-                return;
+            return;
         }
 
         if (isPassHoldClient) {
@@ -868,44 +1106,36 @@
                 bombWordInput.placeholder = `${holderName} 님이 단어를 입력하고 있습니다...`;
             }
         }
-            }
+    }
 
-    function applyFuseAndTimerVisual(timeLeft, maxTime, showTimer) {
-        currentTimeLeft = typeof timeLeft === 'number' ? timeLeft : 30;
-        const safeMax = Math.max(1, maxTime || 30);
-        const pct = Math.max(0, Math.min(100, (currentTimeLeft / safeMax) * 100));
-        if (bombFuseFill) {
-            bombFuseFill.style.width = `${pct}%`;
+    function applyBombPhaseVisual(phase) {
+        if (phase === 'danger' || phase === 'fast' || phase === 'normal') {
+            currentBombPhase = phase;
         }
-
         if (bombFloatingToken) {
-            if (currentTimeLeft <= redThreshold) {
-                bombFloatingToken.className = 'danger';
-            } else if (currentTimeLeft <= fastThreshold) {
-                bombFloatingToken.className = 'fast';
-            } else {
-                bombFloatingToken.className = '';
-            }
-        }
-
-        // 타이머 표시 OFF: 숫자와 도화선 바를 모두 숨김 (남은 시간 단서는 폭탄 박동 연출뿐)
-        const hideTimer = (showTimer === false);
-        const fuseTrackEl = document.getElementById('bomb-fuse-track');
-        if (fuseTrackEl) fuseTrackEl.style.visibility = hideTimer ? 'hidden' : 'visible';
-        if (bombTimerText) {
-            bombTimerText.style.display = hideTimer ? 'none' : 'block';
-            bombTimerText.textContent = `${currentTimeLeft}초`;
-            bombTimerText.style.color = currentTimeLeft <= redThreshold ? '#ef4444' : '';
+            const classes = [];
+            if (currentIsSuperBomb) classes.push('is-super');
+            if (currentBombPhase === 'danger') classes.push('danger');
+            else if (currentBombPhase === 'fast') classes.push('fast');
+            bombFloatingToken.className = classes.join(' ');
         }
     }
 
     socket.on('bomb hearts updated', (data) => {
         window.bombHearts = data.hearts || {};
         bombMaxHearts = data.maxHearts || 3;
+        const allAlive = Object.values(window.bombHearts).every(h => h > 0);
+        if (allAlive && eliminatedOrder.length > 0) {
+            eliminatedOrder.length = 0;
+            burnedOutIds.clear();
+            renderEliminatedList();
+        }
         if (window.renderBombUsers) window.renderBombUsers(window.roomPlayers);
     });
 
     socket.on('bomb round started', (data) => {
+        if (window.soundManager) window.soundManager.playBgm('bomb', 400);
+        clearBombVictoryState();
         resetBombEffectClasses();
         if (typeof showContainer === 'function') showContainer('bomb-container');
         const setupArea = bombContainer.querySelector('.bomb-setup');
@@ -919,7 +1149,7 @@
         const sidebar = document.getElementById('right-sidebar');
         if (sidebar) sidebar.classList.add('bomb-game-active');
 
-                if (data.hearts) window.bombHearts = data.hearts;
+        if (data.hearts) window.bombHearts = data.hearts;
         if (data.maxHearts) bombMaxHearts = data.maxHearts;
 
         lastSenderId = null;
@@ -932,6 +1162,9 @@
         redThreshold = Math.floor(Math.random() * 4) + 4;
         fastThreshold = Math.floor(Math.random() * 5) + 10;
 
+        currentIsSuperBomb = !!data.isSuperBomb;
+        currentBombPhase = data.phase || 'normal';
+
         switchCoreMode('normal');
         if (bombExplosionFx) {
             bombExplosionFx.style.display = 'none';
@@ -939,10 +1172,10 @@
         }
         if (bombFloatingToken) {
             bombFloatingToken.style.opacity = '1';
-            bombFloatingToken.className = data.isSuperBomb ? 'is-super' : '';
+            bombFloatingToken.className = currentIsSuperBomb ? 'is-super' : '';
         }
         if (bombThemeValue) bombThemeValue.textContent = data.category || '--';
-        updateBombTypeBadge(data.roundCount, !!data.isSuperBomb);
+        updateBombTypeBadge(data.roundCount, currentIsSuperBomb);
 
         suppressTurnReveal = true;
         window.currentBombTurnId = data.currentTurnId;
@@ -955,14 +1188,14 @@
         }
 
         renderUsedWordChips([]);
-        applyFuseAndTimerVisual(data.maxTime || 30, data.maxTime || 30, data.showTimer);
+        applyBombPhaseVisual(data.phase || 'normal');
 
         if (countdownLockTimer) {
             clearTimeout(countdownLockTimer);
             countdownLockTimer = null;
         }
 
-                // 연출 종료 전까지 폭탄 대상(턴 강조, 폭탄 위치, 코어 보유자 이름)을 숨김
+        // 연출 종료 전까지 폭탄 대상(턴 강조, 폭탄 위치, 코어 보유자 이름)을 숨김
         isPassHoldClient = false;
         if (passHoldTimer) {
             clearTimeout(passHoldTimer);
@@ -1006,7 +1239,7 @@
     });
 
     socket.on('bomb timer tick', (data) => {
-        applyFuseAndTimerVisual(data.timeLeft, data.maxTime, data.showTimer);
+        applyBombPhaseVisual(data && data.phase ? data.phase : 'normal');
     });
 
     socket.on('bomb typing update', (data) => {
@@ -1085,7 +1318,7 @@
     socket.on('bomb turn changed', (data) => {
         const { nextTurnId, lastSenderId: senderId } = data;
         window.currentBombTurnId = nextTurnId;
-                justReceivedId = nextTurnId;
+        justReceivedId = nextTurnId;
         currentTypingState = null;
 
         // 서버가 전달한 패스 정지 시간 동안 폭탄 비행 속도를 맞추고 입력을 잠금
@@ -1113,7 +1346,7 @@
         updateTurnInternal(nextTurnId);
     });
 
-        socket.on('bomb all words used', (data) => {
+    socket.on('bomb all words used', (data) => {
         // 1. 중앙 코어 긴급 단어 소진 경고
         if (bombCoreLabel) {
             bombCoreLabel.classList.remove('pass-normal', 'pass-fast', 'pass-critical');
@@ -1129,7 +1362,7 @@
 
         // 2. 폭탄 구체 초고속 긴급 폭주(Danger) 모드
         if (bombFloatingToken) {
-            bombFloatingToken.className = 'danger';
+            bombFloatingToken.className = currentIsSuperBomb ? 'is-super danger' : 'danger';
         }
 
         // 3. 하단 입력창 즉각 잠금 및 DANGER 알림
@@ -1148,6 +1381,7 @@
     });
 
     socket.on('bomb exploded', (data) => {
+        if (window.soundManager) window.soundManager.stopBgm(0);
         stopLockOnMortarRoulette();
         isPassHoldClient = false;
         if (passHoldTimer) {
@@ -1194,70 +1428,71 @@
             setTimeout(() => bombCenterCore.classList.remove('core-exploded-burst'), 800);
         }
 
-        // 4. 피해자 아바타 피격 넉백 & 진동
+        // 4. 피해자 아바타 피격 넉백 & 진동 (+ 넉백/추락 표정 SVG 전환)
         if (data && data.loserId) {
             positionBombAtPlayer(data.loserId);
+            const victimMood = (victimHearts <= 0) ? 'fall' : 'knockback';
+            activeKnockbackMoodMap[data.loserId] = { mood: victimMood, until: Date.now() + 900 };
+
             const victimSlot = document.querySelector(`#bomb-arena-players .arena-player-slot[data-player-id="${data.loserId}"]`);
             if (victimSlot) {
+                const avatarEl = victimSlot.querySelector('.arena-avatar');
+                const victimUser = (window.roomPlayers || []).find(u => u.id === data.loserId);
+                if (avatarEl && window.buildMascotSvg && victimUser) {
+                    avatarEl.innerHTML = window.buildMascotSvg(victimUser.color || '#FC944D', victimUser.costume || [], victimMood);
+                }
+
                 victimSlot.classList.remove('slot-exploded');
                 void victimSlot.offsetWidth;
                 victimSlot.classList.add('slot-exploded');
-                setTimeout(() => victimSlot.classList.remove('slot-exploded'), 800);
+                setTimeout(() => {
+                    victimSlot.classList.remove('slot-exploded');
+                    if (victimHearts > 0 && avatarEl && window.buildMascotSvg && victimUser) {
+                        delete activeKnockbackMoodMap[data.loserId];
+                        avatarEl.innerHTML = window.buildMascotSvg(victimUser.color || '#FC944D', victimUser.costume || [], 'normal');
+                    }
+                }, 850);
             }
         }
 
-                // 5. 대형 폭발 마스코트(PickBomb2.png) 폭발 이펙트 트리거
-        if (bombExplosionFx) {
-            let targetLeft = '50%';
-            let targetTop = '50%';
-            if (data && data.loserId) {
-                const victimSlot = document.querySelector(`#bomb-arena-players .arena-player-slot[data-player-id="${data.loserId}"]`);
-                if (victimSlot && victimSlot.style.left && victimSlot.style.top) {
-                    targetLeft = victimSlot.style.left;
-                    targetTop = victimSlot.style.top;
-                } else if (bombFloatingToken && bombFloatingToken.style.left) {
-                    targetLeft = bombFloatingToken.style.left;
-                    targetTop = bombFloatingToken.style.top;
-                }
-            } else if (bombFloatingToken && bombFloatingToken.style.left) {
-                targetLeft = bombFloatingToken.style.left;
-                targetTop = bombFloatingToken.style.top;
-            }
-
-            bombExplosionFx.style.display = 'block';
-            bombExplosionFx.style.left = targetLeft;
-            bombExplosionFx.style.top = targetTop;
-            bombExplosionFx.classList.remove('boom');
-            void bombExplosionFx.offsetWidth;
-            bombExplosionFx.classList.add('boom');
-            setTimeout(() => {
-                bombExplosionFx.classList.remove('boom');
-                bombExplosionFx.style.display = 'none';
-            }, 1200);
-            if (bombFloatingToken) bombFloatingToken.style.opacity = '0';
-        }
+        // 5. 폭발 순간 플로팅 폭탄 숨김 (폭발 이미지 오버레이 없이 밀려남·추락 모션 유지)
+        if (bombFloatingToken) bombFloatingToken.style.opacity = '0';
 
         switchCoreMode('exploded');
         if (bombExplodedBadge) {
-            const isSuper = (data.damage === 2);
-        bombExplodedBadge.textContent = victimHearts <= 0 ? '탈락 발생' : (isSuper ? '슈퍼 폭탄 폭발 · 하트 -2' : '폭탄 폭발 · 하트 -1');
+            bombExplodedBadge.style.display = 'none';
         }
         if (bombResultMsg) {
-            bombResultMsg.textContent = victimHearts <= 0
-                ? `${loserName} 님 탈락!`
-                : `${loserName} 님 하트 차감 (남은 하트 ${victimHearts}개)`;
+            if (victimHearts <= 0) {
+                bombResultMsg.style.display = 'block';
+                bombResultMsg.textContent = `${loserName} 님 탈락`;
+            } else {
+                bombResultMsg.style.display = 'none';
+                bombResultMsg.textContent = '';
+            }
         }
         if (bombResultHintBox) {
             if (revealWord) {
+                const safeReveal = window.escapeHtml ? window.escapeHtml(revealWord) : revealWord;
                 bombResultHintBox.style.display = 'block';
-                bombResultHintBox.innerHTML = `남아있던 단어 예시: <strong>${revealWord}</strong>`;
+                bombResultHintBox.innerHTML = `남아있던 단어: <strong>${safeReveal}</strong>`;
+            } else if (victimHearts > 0) {
+                bombResultHintBox.style.display = 'block';
+                bombResultHintBox.innerHTML = '남은 단어: <strong>없음</strong>';
             } else {
                 bombResultHintBox.style.display = 'none';
             }
         }
 
         if (isGameOver) {
-            setTimeout(() => {
+            clearBombVictoryState();
+            bombVictoryZoomTimer = setTimeout(() => {
+                bombVictoryZoomTimer = null;
+                playBombArenaVictory(winner);
+            }, 2300);
+
+            bombVictoryModalTimer = setTimeout(() => {
+                bombVictoryModalTimer = null;
                 const formattedStats = (stats || []).map(s => ({
                     id: s.id,
                     name: s.name,
@@ -1290,16 +1525,19 @@
                     stats: formattedStats,
                     history: (data && data.history) || [],
                     onConfirm: () => {
+                        clearBombVictoryState();
                         socket.emit('confirm result');
                         window.initBombUI(localIsHost);
                     }
                 });
-            }, 1450);
+            }, 5800);
         }
     });
 
     socket.on('restore bomb state', (state) => {
         if (!state) return;
+        clearBombVictoryState();
+        if (window.soundManager) window.soundManager.playBgm('bomb', 400);
         if (typeof showContainer === 'function') showContainer('bomb-container');
 
         const setupArea = bombContainer.querySelector('.bomb-setup');
@@ -1315,7 +1553,7 @@
 
         window.bombHearts = state.hearts || {};
         bombMaxHearts = state.maxHearts || 3;
-                window.currentBombTurnId = state.currentTurnId;
+        window.currentBombTurnId = state.currentTurnId;
         lastSenderId = state.lastSenderId || null;
         usedWordsHistory = state.usedWords || [];
         activeBubbleEntry = (state.lastSenderId && state.lastPassedWord)
@@ -1326,10 +1564,13 @@
         justReceivedId = null;
         isCountingDownClient = false;
 
+        currentIsSuperBomb = !!state.isSuperBomb;
+        currentBombPhase = state.phase || 'normal';
         if (bombThemeValue) bombThemeValue.textContent = state.category || '--';
+        updateBombTypeBadge(state.roundCount, currentIsSuperBomb);
         updateCoreDisplay(state.lastPassedWord, state.currentTurnId);
         renderUsedWordChips(usedWordsHistory);
-        applyFuseAndTimerVisual(state.timeLeft || 15, state.maxTime || 30, state.showTimer);
+        applyBombPhaseVisual(state.phase || 'normal');
 
         if (window.renderBombUsers) window.renderBombUsers(window.roomPlayers);
 
@@ -1338,18 +1579,25 @@
             switchCoreMode('exploded');
             const exp = state.lastExplosionData;
             if (bombExplodedBadge) {
-                const isSuperExp = (exp.damage === 2);
-            bombExplodedBadge.textContent = exp.victimHearts <= 0 ? '탈락 발생' : (isSuperExp ? '슈퍼 폭탄 폭발 · 하트 -2' : '폭탄 폭발 · 하트 -1');
+                bombExplodedBadge.style.display = 'none';
             }
             if (bombResultMsg) {
-                bombResultMsg.textContent = exp.victimHearts <= 0
-                    ? `${exp.loserName} 님 탈락!`
-                    : `${exp.loserName} 님 하트 차감 (남은 하트 ${exp.victimHearts}개)`;
+                if (exp.victimHearts <= 0) {
+                    bombResultMsg.style.display = 'block';
+                    bombResultMsg.textContent = `${exp.loserName} 님 탈락`;
+                } else {
+                    bombResultMsg.style.display = 'none';
+                    bombResultMsg.textContent = '';
+                }
             }
             if (bombResultHintBox) {
                 if (exp.revealWord) {
+                    const safeReveal = window.escapeHtml ? window.escapeHtml(exp.revealWord) : exp.revealWord;
                     bombResultHintBox.style.display = 'block';
-                    bombResultHintBox.innerHTML = `남아있던 단어 예시: <strong>${exp.revealWord}</strong>`;
+                    bombResultHintBox.innerHTML = `남아있던 단어: <strong>${safeReveal}</strong>`;
+                } else if (exp.victimHearts > 0) {
+                    bombResultHintBox.style.display = 'block';
+                    bombResultHintBox.innerHTML = '남은 단어: <strong>없음</strong>';
                 } else {
                     bombResultHintBox.style.display = 'none';
                 }
@@ -1399,18 +1647,15 @@
         if (waitingArea) waitingArea.style.display = 'none';
 
         const isGamePlaying = playerUI && playerUI.style.display !== 'none';
-        if (!isGamePlaying && window.gameType === 'bomb') {
-            if (typeof showContainer === 'function') {
-                showContainer('lobby-container');
-                const stageSelection = document.getElementById('selection-stage');
-                const stageWaiting = document.getElementById('waiting-stage');
-                if (stageSelection) stageSelection.style.display = 'none';
-                if (stageWaiting) stageWaiting.style.display = 'flex';
-            }
+        if (!isGamePlaying && window.gameType === 'bomb' && typeof window.returnToWaitingStage === 'function') {
+            window.returnToWaitingStage();
         }
     };
 
     socket.on('game changed', (game) => {
+        if (game !== 'bomb' && window.soundManager) {
+            window.soundManager.stopBgm(450);
+        }
         if (game === 'lobby') {
             window.bombHearts = null;
             window.currentBombTurnId = null;
@@ -1424,11 +1669,10 @@
         if (!settings) return;
 
 
-        let timerText = "보통 (30~55초)";
+        let timerText = "보통 (25~45초)";
         if (settings.timerRange === 'short') timerText = "짧게 (15~30초)";
-        else if (settings.timerRange === 'long') timerText = "길게 (50~80초)";
+        else if (settings.timerRange === 'long') timerText = "길게 (40~65초)";
 
-        const showTimerText = settings.showTimer ? "ON" : "OFF";
         const categoriesText = settings.selectedCategories && settings.selectedCategories.length > 0
             ? settings.selectedCategories.join(', ')
             : "전체 랜덤";
@@ -1443,10 +1687,6 @@
                 <div class="lobby-settings-item">
                     <span class="lobby-settings-label">폭탄 시간</span>
                     <span class="lobby-settings-val"><span style="background: rgba(230, 126, 34, 0.12); border: 1px solid rgba(230, 126, 34, 0.3); color: #fdcb6e; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem;">${timerText}</span></span>
-                </div>
-                <div class="lobby-settings-item">
-                    <span class="lobby-settings-label">타이머 표시</span>
-                    <span class="lobby-settings-val"><span style="background: rgba(230, 126, 34, 0.12); border: 1px solid rgba(230, 126, 34, 0.3); color: #fdcb6e; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem;">${showTimerText}</span></span>
                 </div>
                 <div class="lobby-settings-item" style="grid-column: span 2; text-align: center; margin-top: 4px;">
                     <span class="lobby-settings-label" style="margin-bottom: 4px;">선택 카테고리</span>

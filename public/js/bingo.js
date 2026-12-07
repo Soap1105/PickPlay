@@ -5,10 +5,8 @@
     const setupArea = document.querySelector('#bingo-container .setup-area');
     const waitingArea = document.querySelector('#bingo-container .waiting-area');
 
-    const turnTrack = document.createElement('div');
-    turnTrack.id = 'turn-track';
-    turnTrack.style.cssText = "display: flex; justify-content: center; gap: 10px; margin: 10px 0; font-size: 1rem; flex-wrap: wrap; font-weight: bold;";
-    document.querySelector('#bingo-container .player-ui').parentNode.insertBefore(turnTrack, document.querySelector('#bingo-container .player-ui'));
+    // 맨 위 전체 순서는 배너의 [다음 차례]로 일원화 (화면 깔끔하게 정리)
+    const turnTrack = { style: {} };
 
     const playerUI = document.querySelector('#bingo-container .player-ui');
     const inputControls = document.getElementById('input-controls');
@@ -19,6 +17,16 @@
     const themeTitle = document.getElementById('theme-title');
     const readyButton = document.getElementById('ready-button');
     const turnDisplay = document.getElementById('turn-display');
+    const mainTurnBanner = document.getElementById('main-turn-banner');
+    const turnPill = document.getElementById('turn-pill');
+    const turnActionText = document.getElementById('turn-action-text');
+    const nextTurnSubtext = document.getElementById('next-turn-subtext');
+    const nextPlayerName = document.getElementById('next-player-name');
+    const timerChalkStick = document.getElementById('timer-chalk-stick');
+    const timerSecDisplay = document.getElementById('timer-sec-display');
+    const recentWordPanel = document.getElementById('recent-word-panel');
+    const recentChalkText = document.getElementById('recent-chalk-text');
+    const recentCallerName = document.getElementById('recent-caller-name');
     const bigEventDisplay = document.getElementById('big-event-display');
     const eventIcon = document.getElementById('event-icon');
     const eventTitle = document.getElementById('event-title');
@@ -29,12 +37,6 @@
     const eventTriggerBtn = document.getElementById('event-trigger-btn');
     const victoryBingoBtn = document.getElementById('victory-bingo-btn');
 
-    const loadThemeBtn = document.getElementById('load-theme-btn');
-    const saveThemeBtn = document.getElementById('save-theme-btn');
-    const themeModal = document.getElementById('theme-modal');
-    const systemThemeList = document.getElementById('system-theme-list');
-    const myThemeList = document.getElementById('my-theme-list');
-    const closeModal = document.querySelector('.close-modal');
     const autoFillBtn = document.getElementById('auto-fill-btn');
     const shuffleBtn = document.getElementById('bingo-shuffle-btn');
     const rerollBtn = document.getElementById('bingo-reroll-btn');
@@ -55,19 +57,19 @@
 
     // 1. 통합 사운드 관리자 (SoundManager) 연동
     function playSound() {
-        if (window.soundManager) window.soundManager.playSfx('call');
+        if (window.soundManager) window.soundManager.playSfx('bingoChalk');
     }
 
     function playEvent() {
         if (window.soundManager) window.soundManager.playSfx('event');
     }
 
-    function startBingoBgm() {
-        if (window.soundManager) window.soundManager.playBgm('bingo');
+    function startBingoBgm(fadeMs = 0) {
+        if (window.soundManager) window.soundManager.playBgm('bingo', fadeMs);
     }
 
-    function stopBingoBgm() {
-        if (window.soundManager) window.soundManager.stopBgm();
+    function stopBingoBgm(fadeMs = 0) {
+        if (window.soundManager) window.soundManager.stopBgm(fadeMs);
     }
 
     // 4. 변수 초기화
@@ -91,10 +93,51 @@
     let turnTimerInterval = null;
     let turnDuration = 0;
     let turnStartTime = 0;
+    let useEventsGlobal = true; // [전역화] 로컬 스코프 선언 보장
     window.useEventsGlobal = true; // [전역화] 렌더링 함수들이 어디서든 참조 가능하게 변경
     let pendingTurnUpdate = null;
+    let pendingProgressMap = null;
+    let pendingUsersRender = null;
+    let lastTurnIndicatorY = null;
     let popupActive = false;
-    let lockedWords = {}; // [유령의 장난] 잠긴 단어 관리
+    let lockedWords = {}; // [칠판 지우개] 잠긴 단어 관리
+    let eraserActors = {};
+    let isErasePickMode = false;
+    let eraserAnimating = false;
+    let eraserPickCountdownInterval = null;
+    let isNightStudyActive = false;
+    let nightStudyActorId = null;
+    let mySkipCount = 0;
+
+    function updateBoardAbsentState() {
+        const stamp = document.getElementById('board-absent-stamp');
+        if (stamp) {
+            stamp.style.display = (isGameStarted && mySkipCount > 0) ? 'block' : 'none';
+        }
+    }
+
+    function setNightStudyEffect(active, actorId = null, extraTurns = null) {
+        isNightStudyActive = !!active;
+        nightStudyActorId = active ? actorId : null;
+        const isActor = !!active && actorId === socket.id;
+        const blackout = document.getElementById('night-study-blackout');
+        const lamp = document.getElementById('night-study-lamp');
+        const banner = document.getElementById('main-turn-banner');
+        const extraBadge = document.getElementById('bingo-extra-turn-badge');
+        if (blackout) blackout.classList.toggle('active', !!active);
+        if (lamp) lamp.classList.toggle('active', isActor);
+        if (bingoBoard) bingoBoard.classList.toggle('night-spotlight', isActor);
+        if (banner) banner.classList.toggle('night-spotlight', !!active);
+        if (extraBadge) {
+            if (active && typeof extraTurns === 'number') {
+                extraBadge.textContent = extraTurns > 0 ? `+${extraTurns} 추가 턴` : '마지막 추가 턴';
+            } else if (active) {
+                extraBadge.textContent = '+1 추가 턴';
+            }
+            extraBadge.style.display = active ? 'inline-flex' : 'none';
+            extraBadge.classList.toggle('pop', !!active);
+        }
+    }
     let lastBingoSettings = { winLines: 3, turnOrder: 'host_first', turnTimeLimit: 15, topic: '', useEvents: true };
 
     function getUserId() {
@@ -120,78 +163,71 @@
     }
 
     function updateTurnTrack(users) {
-        turnTrack.innerHTML = '';
-        if (!isGameStarted) {
-            turnTrack.style.display = 'none';
+        // [디자인 갱신] 상단 순서는 메인 턴 배너의 '다음 차례'로 일원화되어 상단 트랙 DOM 연산은 no-op 처리
+        return;
+    }
+
+    function updateTurnSlideIndicator(instant = false) {
+        const userGrid = document.getElementById('user-grid');
+        if (!userGrid) return;
+        let indicator = userGrid.querySelector('.turn-slide-indicator');
+        if (!isGameStarted || !currentTurnId) {
+            if (indicator) indicator.style.opacity = '0';
+            lastTurnIndicatorY = null;
             return;
         }
-        turnTrack.style.display = 'flex';
-
-        let targetList = [...(users || currentUsers || [])];
-        if (serverTurnOrder && serverTurnOrder.length > 0) {
-            const userMap = new Map();
-            targetList.forEach(u => {
-                if (u && u.id) userMap.set(u.id, u);
-            });
-            const ordered = [];
-            serverTurnOrder.forEach(id => {
-                if (userMap.has(id)) ordered.push(userMap.get(id));
-            });
-            targetList.forEach(u => {
-                if (u && u.id && !serverTurnOrder.includes(u.id)) {
-                    ordered.push(u);
-                }
-            });
-            if (ordered.length > 0) {
-                targetList = ordered;
-            }
+        const targetCard = document.getElementById(`user-${currentTurnId}`);
+        if (!targetCard) {
+            if (indicator) indicator.style.opacity = '0';
+            return;
         }
-
-        targetList.forEach((user, index) => {
-            const span = document.createElement('div');
-            span.textContent = user.name;
-            span.style.padding = "5px 10px";
-            span.style.borderRadius = "15px";
-            span.style.border = "1px solid rgba(255,255,255,0.1)";
-            span.style.backgroundColor = "rgba(0,0,0,0.3)";
-            span.style.color = "#fffffe";
-            span.style.transition = "all 0.3s";
-
-            if (user.id === currentTurnId) {
-                span.style.borderColor = "#f1c40f";
-                span.style.backgroundColor = "rgba(241, 196, 15, 0.15)";
-                span.style.transform = "scale(1.1)";
-                span.style.boxShadow = "0 2px 5px rgba(0,0,0,0.2)";
-                span.style.zIndex = "10";
-                if (user.id === socket.id) {
-                    span.classList.add('turn-track-mine');
-                }
-            } else {
-                span.style.opacity = "0.6";
+        if (!indicator) {
+            indicator = document.createElement('div');
+            indicator.className = 'turn-slide-indicator';
+            indicator.textContent = '차례';
+            userGrid.appendChild(indicator);
+        }
+        const targetY = targetCard.offsetTop + 9;
+        if (instant || lastTurnIndicatorY === null) {
+            const startY = lastTurnIndicatorY !== null ? lastTurnIndicatorY : targetY;
+            indicator.style.transition = 'none';
+            indicator.style.transform = `translateY(${startY}px)`;
+            indicator.style.opacity = '1';
+            void indicator.offsetWidth;
+            indicator.style.transition = '';
+            if (lastTurnIndicatorY !== null && startY !== targetY) {
+                requestAnimationFrame(() => {
+                    indicator.style.transform = `translateY(${targetY}px)`;
+                });
             }
-            turnTrack.appendChild(span);
-
-            if (index < targetList.length - 1) {
-                const arrow = document.createElement('span');
-                arrow.textContent = "→";
-                arrow.style.margin = "0 5px";
-                arrow.style.color = "#999";
-                turnTrack.appendChild(arrow);
-            }
-        });
+        } else {
+            indicator.style.opacity = '1';
+            indicator.style.transform = `translateY(${targetY}px)`;
+        }
+        lastTurnIndicatorY = targetY;
     }
 
     window.renderBingoUsers = function (users, hostStatus) {
-        currentUsers = users;
+        if (popupActive) {
+            pendingUsersRender = { users, hostStatus };
+            return;
+        }
+        currentUsers = Array.isArray(users) ? users : [];
         const userGrid = document.getElementById('user-grid');
+        if (!userGrid) return;
         userGrid.innerHTML = '';
-        updateTurnTrack(users);
+        updateTurnTrack(currentUsers);
 
         let bingoReadyCount = 0;
+        const safeTargetLines = targetLines || 3;
+        const safeUseEvents = (typeof window.useEventsGlobal !== 'undefined') ? window.useEventsGlobal : (typeof useEventsGlobal !== 'undefined' ? useEventsGlobal : true);
 
-        users.forEach(user => {
+        currentUsers.forEach(user => {
+            if (!user) return;
             if (user.id === socket.id) {
                 myUsedEventCount = user.usedEventCount || 0;
+                mySkipCount = user.skipCount || 0;
+                updateBoardAbsentState();
                 updateBingoActionButtons(checkBingoLines(myBoard, calledNumbers));
             }
 
@@ -199,6 +235,7 @@
             card.className = 'user-card';
             if (user.ready) card.classList.add('is-ready');
             if (user.isSkipped) card.classList.add('is-skipped');
+            if (user.skipCount > 0) card.classList.add('is-absent-card');
             card.id = `user-${user.id}`;
             if (user.id === socket.id) card.classList.add('is-me');
 
@@ -213,27 +250,24 @@
             if (window.buildMascotSvg) {
                 avatar.innerHTML = window.buildMascotSvg(userColor, user.costume || []);
             } else {
-                avatar.textContent = user.avatar || '😀';
+                avatar.textContent = user.avatar || '';
             }
             avatarWrapper.appendChild(avatar);
             if (user.skipCount > 0) {
-                const overlay = document.createElement('div');
-                overlay.className = 'skip-overlay';
-                overlay.textContent = '🚫';
-                avatarWrapper.appendChild(overlay);
+                avatar.classList.add('is-absent');
             }
 
             const nickname = document.createElement('div');
             nickname.className = 'nickname';
-            nickname.style.color = "var(--text-main)";
-            nickname.style.textShadow = "0 1px 2px rgba(0,0,0,0.15)";
             if (user.isWaiting) {
-                nickname.textContent = `⏳ ${user.name}`;
+                nickname.textContent = `[대기] ${user.name}`;
             } else {
                 nickname.textContent = user.name;
                 if (user.ready) {
-                    nickname.innerHTML += ' <span style="color:#2ecc71">✔</span>';
                     bingoReadyCount++;
+                }
+                if (user.skipCount > 0) {
+                    nickname.innerHTML += ' <span class="absent-tag-badge">결석</span>';
                 }
             }
             if (window.getUserBadgeHtml) {
@@ -243,18 +277,23 @@
             const statusRow = document.createElement('div');
             statusRow.className = 'status-row';
 
-            if (isGameStarted && !user.isWaiting) {
+            if (!isGameStarted && !user.isWaiting) {
+                const readyBadge = document.createElement('span');
+                readyBadge.className = user.ready ? 'ready-badge' : 'ready-badge is-waiting';
+                readyBadge.textContent = user.ready ? '준비완료' : '입력 중';
+                statusRow.appendChild(readyBadge);
+            } else if (isGameStarted && !user.isWaiting) {
                 const dotsContainer = document.createElement('div');
                 dotsContainer.className = 'bingo-progress';
                 const lines = currentProgressMap[user.id] || 0;
-                for (let i = 0; i < targetLines; i++) {
-                    const dot = document.createElement('div');
+                for (let i = 0; i < safeTargetLines; i++) {
+                    const dot = document.createElement('span');
                     dot.className = 'progress-dot';
                     if (i < lines) dot.classList.add('filled');
                     dotsContainer.appendChild(dot);
                 }
 
-                if (useEventsGlobal) {
+                if (safeUseEvents) {
                     const divider = document.createElement('span');
                     divider.className = 'status-divider';
                     divider.textContent = '|';
@@ -263,7 +302,7 @@
                     eventContainer.className = 'event-progress';
 
                     const used = user.usedEventCount || 0;
-                    const maxSlots = Math.max(0, targetLines - 1);
+                    const maxSlots = Math.max(0, safeTargetLines - 1);
                     const earned = Math.min(lines, maxSlots);
                     const fillCount = Math.max(0, earned - used);
 
@@ -272,8 +311,10 @@
                         star.className = 'event-star';
                         if (i < fillCount) {
                             star.className += ' fas fa-star filled';
+                            star.style.color = '#FF7675';
                         } else {
                             star.className += ' far fa-star';
+                            star.style.color = 'rgba(250, 246, 238, 0.3)';
                         }
                         eventContainer.appendChild(star);
                     }
@@ -288,23 +329,38 @@
             infoDiv.appendChild(nickname);
             infoDiv.appendChild(statusRow);
 
-            const kickBtn = window.createKickButton(user, amIHost, socket.id, !isGameStarted);
-            if (kickBtn) card.appendChild(kickBtn);
+            if (typeof window.createKickButton === 'function') {
+                const kickBtn = window.createKickButton(user, amIHost, socket.id, !isGameStarted);
+                if (kickBtn) card.appendChild(kickBtn);
+            }
 
             card.appendChild(avatarWrapper);
             card.appendChild(infoDiv);
             userGrid.appendChild(card);
         });
+
+        if (!isGameStarted && amIHost && hostManualStartBtn && hostManualStartBtn.disabled) {
+            const activeCount = users.filter(u => !u.isWaiting).length;
+            const unreadyCount = Math.max(0, activeCount - bingoReadyCount);
+            const btnText = hostManualStartBtn.querySelector('#host-btn-text');
+            if (btnText && unreadyCount > 0) {
+                btnText.textContent = `게임 시작 (${unreadyCount}명 대기 중)`;
+            }
+        }
+        if (isGameStarted) {
+            updateTurnSlideIndicator(true);
+        }
     };
 
     function updateReadyStatusVisibility() {
+        if (!readyStatusDisplay) return;
         const isInInputMode = (inputControls && inputControls.style.display === 'block');
 
         if (window.gameType === 'lobby' || !isInInputMode) {
             readyStatusDisplay.style.display = 'none';
             readyStatusDisplay.classList.add('hidden-by-logic');
         } else {
-            readyStatusDisplay.style.display = 'block';
+            readyStatusDisplay.style.display = 'inline-flex';
             readyStatusDisplay.classList.remove('hidden-by-logic');
         }
     }
@@ -314,35 +370,42 @@
 
         bingoActionArea.style.display = 'flex';
 
-        // 1. 이벤트 버튼 제어
+        // 1. 이벤트 버튼 제어 (결석 중에는 이벤트 사용 불가 및 결석 표기)
         if (window.useEventsGlobal) {
             eventTriggerBtn.style.display = 'flex';
             const maxEvents = Math.max(0, targetLines - 1);
             const remaining = Math.min(lines, maxEvents) - myUsedEventCount;
 
-            if (isMyTurn && remaining > 0) {
+            if (mySkipCount > 0) {
+                eventTriggerBtn.disabled = true;
+                eventTriggerBtn.classList.remove('active');
+                eventTriggerBtn.querySelector('.btn-text').textContent = `결석`;
+            } else if (isMyTurn && remaining > 0) {
                 eventTriggerBtn.disabled = false;
                 eventTriggerBtn.classList.add('active');
-                eventTriggerBtn.querySelector('.btn-text').textContent = `이벤트 사용 (${remaining})`;
+                eventTriggerBtn.querySelector('.btn-text').textContent = `찬스 사용 (${remaining})`;
             } else {
                 eventTriggerBtn.disabled = true;
                 eventTriggerBtn.classList.remove('active');
-                if (remaining <= 0) eventTriggerBtn.querySelector('.btn-text').textContent = `이벤트 사용!`;
-                else eventTriggerBtn.querySelector('.btn-text').textContent = `상대 턴 대기`;
+                eventTriggerBtn.querySelector('.btn-text').textContent = remaining > 0 ? `찬스 사용 (${remaining})` : `찬스 사용`;
             }
         } else {
             eventTriggerBtn.style.display = 'none'; // 이벤트 모드 OFF면 버튼 숨김
         }
 
-        // 2. 승리 버튼 제어
-        if (lines >= targetLines) {
+        // 2. 승리 버튼 제어 (결석 중에는 빙고 완성 선언 불가)
+        if (mySkipCount > 0) {
+            victoryBingoBtn.disabled = true;
+            victoryBingoBtn.classList.remove('active');
+            victoryBingoBtn.querySelector('.btn-text').textContent = `결석`;
+        } else if (lines >= targetLines) {
             victoryBingoBtn.disabled = false;
             victoryBingoBtn.classList.add('active');
-            victoryBingoBtn.querySelector('.btn-text').textContent = `빙고!`;
+            victoryBingoBtn.querySelector('.btn-text').textContent = `빙고 완성!`;
         } else {
             victoryBingoBtn.disabled = true;
             victoryBingoBtn.classList.remove('active');
-            victoryBingoBtn.querySelector('.btn-text').textContent = `빙고!`;
+            victoryBingoBtn.querySelector('.btn-text').textContent = `빙고 완성!`;
         }
     }
 
@@ -384,23 +447,124 @@
         cells.forEach(cell => {
             const word = cell.dataset.word;
             const isCalled = activeNums.some(num => normalize(num) === normalize(word));
-            if (isCalled) cell.classList.add('checked');
-            else cell.classList.remove('checked');
+            if (isCalled) {
+                cell.classList.add('checked', 'is-checked', 'called');
+            } else {
+                cell.classList.remove('checked', 'is-checked', 'called');
+            }
             cell.classList.remove('bingo-completed');
             // 애니메이션 진행 중인 칸은 건드리지 않음 (연속 호출로 인한 중단 방지)
             if (!cell.classList.contains('bingo-completing')) {
                 cell.classList.remove('bingo-completing');
             }
-            // [유령의 장난] 잠긴 단어 표시
+            // [칠판 지우개] 잠긴 단어: 발동자는 희미하게 단어 확인 가능(.is-actor), 상대방은 완전 비노출(.is-hidden-word)
+            const wasLocked = cell.classList.contains('erased-blank');
             if (word && lockedWords[word] !== undefined) {
-                cell.classList.add('locked');
+                const isActor = eraserActors[word] && eraserActors[word] === socket.id;
+                cell.classList.add('erased-blank');
+                cell.classList.toggle('is-actor', !!isActor);
+                cell.classList.toggle('is-hidden-word', !isActor);
+                cell.dataset.lockTurns = lockedWords[word];
+                if (isActor) {
+                    cell.title = `내가 잠근 단어: ${word}`;
+                } else {
+                    cell.removeAttribute('title');
+                }
             } else {
-                cell.classList.remove('locked');
+                cell.classList.remove('erased-blank', 'is-actor', 'is-hidden-word');
+                delete cell.dataset.lockTurns;
+                cell.removeAttribute('title');
+                if (eraserActors[word]) delete eraserActors[word];
+                if (wasLocked) {
+                    cell.classList.add('restoring-word');
+                    setTimeout(() => cell.classList.remove('restoring-word'), 680);
+                }
             }
         });
 
         const { count, lines } = getBingoLines(myBoard, activeNums);
         const stampedIndices = new Set();
+
+        if (bingoBoard) {
+            let svg = bingoBoard.querySelector('.chalk-strike-svg-overlay');
+            if (!svg) {
+                svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', 'chalk-strike-svg-overlay');
+                svg.setAttribute('viewBox', '0 0 500 500');
+                svg.setAttribute('preserveAspectRatio', 'none');
+                bingoBoard.insertBefore(svg, bingoBoard.firstChild);
+            }
+
+            // SVG에 실제로 남아 있는 선을 단일 진실로 삼아 현재 완성 줄과 동기화 (지우개 소거 연출 중엔 보류)
+            const currentKeys = new Set(lines.map(l => l.join('-')));
+            const drawnKeys = new Set();
+            Array.from(svg.querySelectorAll('.chalk-strike-line')).forEach(el => {
+                if (currentKeys.has(el.dataset.lineKey)) {
+                    drawnKeys.add(el.dataset.lineKey);
+                } else if (!eraserAnimating) {
+                    el.remove(); // 빙고가 해제된 줄의 잔상 제거
+                }
+            });
+
+            lines.forEach(lineIndices => {
+                const lineKey = lineIndices.join('-');
+                if (drawnKeys.has(lineKey)) return; // 이미 그어진 줄은 재드로잉하지 않음
+
+                const lineEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                lineEl.dataset.lineKey = lineKey;
+                const first = lineIndices[0];
+                const last = lineIndices[4];
+
+                const r1 = Math.floor(first / 5), c1 = first % 5;
+                const r2 = Math.floor(last / 5), c2 = last % 5;
+
+                // 500x500 기준 정밀 좌표 계산 (모서리 탈출 0%, 글자 정중앙 관통)
+                let x1, y1, x2, y2;
+                let lineClass = 'chalk-strike-line anim-draw';
+
+                if (r1 === r2) {
+                    // 가로 완성선 (사과~수박 정중앙 관통, 슬림 분필)
+                    lineClass += ' strike-row';
+                    y1 = r1 * 100 + 50;
+                    y2 = y1;
+                    x1 = 22;
+                    x2 = 478;
+                } else if (c1 === c2) {
+                    // 세로 완성선
+                    lineClass += ' strike-col';
+                    x1 = c1 * 100 + 50;
+                    x2 = x1;
+                    y1 = 22;
+                    y2 = 478;
+                } else if (r1 === 0 && c1 === 0) {
+                    // 좌상 -> 우하 대각선
+                    lineClass += ' strike-diag';
+                    x1 = 52;
+                    y1 = 52;
+                    x2 = 448;
+                    y2 = 448;
+                } else {
+                    // 우상 -> 좌하 대각선
+                    lineClass += ' strike-diag';
+                    x1 = 448;
+                    y1 = 52;
+                    x2 = 52;
+                    y2 = 448;
+                }
+
+                lineEl.setAttribute('x1', x1);
+                lineEl.setAttribute('y1', y1);
+                lineEl.setAttribute('x2', x2);
+                lineEl.setAttribute('y2', y2);
+                lineEl.setAttribute('class', lineClass);
+
+                const length = Math.hypot(x2 - x1, y2 - y1);
+                lineEl.style.strokeDasharray = `${length}`;
+                lineEl.style.strokeDashoffset = `${length}`;
+
+                svg.appendChild(lineEl);
+            });
+        }
 
         lines.forEach(lineIndices => {
             // 해당 줄에 이전에 완성되지 않은 칸이 하나라도 있으면 새 줄 = 순차 애니메이션 실행
@@ -423,39 +587,83 @@
     }
 
     function getCellFontSize(word) {
-        const len = String(word).length;
-        if (len <= 4) return '4.2cqw';
-        if (len <= 6) return '3.6cqw';
-        if (len <= 9) return '3.1cqw';
-        return '2.6cqw';
+        const trimmed = String(word || '').trim();
+        const len = trimmed.length;
+        if (len <= 4 && !trimmed.includes(' ')) return '4.4cqw';
+        if (len <= 6 && !trimmed.includes(' ')) return '3.4cqw';
+        return 'clamp(11px, 2.7cqw, 16px)';
     }
 
     function renderBoard(boardData) {
+        if (!bingoBoard) return;
         bingoBoard.innerHTML = '';
-        myBoard = boardData;
-        boardData.forEach((word, index) => {
-            const cell = document.createElement('button');
-            cell.classList.add('board-cell');
 
-            cell.textContent = word;
+        // boardData 유효성 검증 및 입력창 fallback 수집
+        let effectiveBoard = Array.isArray(boardData) && boardData.length === 25 ? boardData : null;
+        if (!effectiveBoard) {
+            const inputs = document.querySelectorAll('.board-input');
+            if (inputs && inputs.length === 25) {
+                const scraped = Array.from(inputs).map(inp => inp.value.trim()).filter(Boolean);
+                if (scraped.length === 25) effectiveBoard = scraped;
+            }
+        }
+        if (!effectiveBoard && Array.isArray(myBoard) && myBoard.length === 25) {
+            effectiveBoard = myBoard;
+        }
+        if (!effectiveBoard) {
+            effectiveBoard = Array.from({ length: 25 }, (_, i) => `단어 ${i + 1}`);
+        }
+
+        myBoard = effectiveBoard;
+
+        const normalize = (str) => String(str || '').replace(/\s+/g, '').trim().toLowerCase();
+
+        effectiveBoard.forEach((word, index) => {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.classList.add('board-cell', 'chalk-cell');
             cell.dataset.word = word;
             cell.dataset.index = index;
             cell.style.fontSize = getCellFontSize(word);
-            cell.addEventListener('click', () => {
-                if (setupArea.style.display !== 'none' || waitingArea.style.display !== 'none') return;
-                if (turnDisplay.style.display === 'none') return;
+            const wordSpan = document.createElement('span');
+            wordSpan.className = 'cell-word';
+            wordSpan.textContent = word;
+            cell.appendChild(wordSpan);
+
+            cell.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (isErasePickMode) {
+                    if (lockedWords[word] !== undefined) {
+                        if (window.showToast) window.showToast("이미 잠긴 단어입니다.", "warning");
+                        return;
+                    }
+                    isErasePickMode = false;
+                    if (eraserPickCountdownInterval) {
+                        clearInterval(eraserPickCountdownInterval);
+                        eraserPickCountdownInterval = null;
+                    }
+                    document.querySelectorAll('.board-cell').forEach(c => c.classList.remove('erase-pickable'));
+                    if (turnActionText) turnActionText.textContent = '단어를 하나 선택하세요!';
+                    socket.emit('erase word selected', { word });
+                    return;
+                }
+                if (popupActive) return;
+                if (!isGameStarted) {
+                    if (window.showToast) window.showToast("게임이 아직 시작되지 않았습니다.", "info");
+                    return;
+                }
                 if (!isMyTurn) {
-                    if (window.showToast) window.showToast("당신의 차례가 아닙니다!", "warning");
-                    else alert("당신의 차례가 아닙니다!");
+                    const turnName = currentTurnPlayerName || '다른 참가자';
+                    if (window.showToast) window.showToast(`당신의 차례가 아닙니다! (${turnName}님의 차례)`, "warning");
                     return;
                 }
-                if (calledNumbers.includes(word)) {
+                const isAlreadyCalled = calledNumbers.some(num => normalize(num) === normalize(word));
+                if (isAlreadyCalled) {
                     if (window.showToast) window.showToast("이미 선택된 단어입니다.", "warning");
-                    else alert("이미 선택된 단어입니다.");
                     return;
                 }
-                if (lockedWords[word] !== undefined) {
-                    if (window.showToast) window.showToast(`🔒 '${word}'은(는) 유령에게 잠겨있습니다! (${lockedWords[word]}턴 후 해제)`, "warning");
+                if (lockedWords && lockedWords[word] !== undefined) {
+                    if (window.showToast) window.showToast(`지워진 칸입니다! (${lockedWords[word]}턴 후 복원)`, "warning");
                     return;
                 }
                 socket.emit('theme word selected', { roomId: window.roomId, word });
@@ -464,9 +672,15 @@
         });
     }
 
-    function showBigEvent(icon, title, msg, type) {
+    let bigEventHideTimer = null;
+    let bigEventFadeTimer = null;
+
+    function showBigEvent(icon, title, msg, type, durationMs = 1800) {
         const overlay = bigEventDisplay;
         const content = overlay.querySelector('.event-content');
+
+        if (bigEventHideTimer) clearTimeout(bigEventHideTimer);
+        if (bigEventFadeTimer) clearTimeout(bigEventFadeTimer);
 
         // 이전 타입 클래스 클리어
         const typeClasses = ['type-bad', 'type-bomb', 'type-good', 'type-bonus', 'type-info'];
@@ -496,8 +710,9 @@
         badge.textContent = badgeText;
         content.insertBefore(badge, content.firstChild);
 
-        // 텍스트 갱신
-        eventIcon.textContent = icon;
+        // 텍스트 갱신 (아이콘이 없으면 영역 숨김)
+        eventIcon.textContent = icon || '';
+        eventIcon.style.display = icon ? 'block' : 'none';
         eventTitle.textContent = title;
         eventMsg.textContent = msg;
 
@@ -507,149 +722,137 @@
         void content.offsetWidth;
         content.classList.add('pop-in');
 
-        // 3초 후 fade-out 처리
-        setTimeout(() => {
+        // 지정 시간 후 fade-out 처리
+        bigEventHideTimer = setTimeout(() => {
             overlay.classList.add('fading-out');
-            setTimeout(() => {
+            bigEventFadeTimer = setTimeout(() => {
                 overlay.style.display = 'none';
                 overlay.classList.remove('fading-out');
             }, 400);
-        }, 3000);
+        }, durationMs);
     }
 
 
     // 6. UI 이벤트 리스너
 
-    if (loadThemeBtn) loadThemeBtn.addEventListener('click', () => { themeModal.style.display = 'block'; loadThemes(); });
-    if (closeModal) closeModal.addEventListener('click', () => { themeModal.style.display = 'none'; });
     if (autoFillBtn) {
         autoFillBtn.addEventListener('click', () => {
+            if (isMyReady) return;
             const inputs = document.querySelectorAll('.board-input');
             inputs.forEach((input, index) => {
                 if (!input.disabled) {
                     input.value = `단어 ${index + 1}`;
+                    input.style.fontSize = getCellFontSize(input.value);
                 }
             });
         });
     }
 
-    if (saveThemeBtn) saveThemeBtn.addEventListener('click', async () => {
-        const inputs = document.querySelectorAll('.board-input');
-        const words = [];
-        let isAllFilled = true;
-        inputs.forEach(input => {
-            const val = (input.value || '').trim() || (input.placeholder || '').trim();
-            if (!val || val.startsWith('단어 ')) isAllFilled = false;
-            words.push(val);
-        });
-        if (!isAllFilled) {
-            if (window.showToast) window.showToast("모든 칸을 진짜 단어로 채운 뒤 저장해주세요.", "warning");
-            else alert("모든 칸을 진짜 단어로 채운 뒤 저장해주세요.");
-            return;
-        }
-        
-        // 단어 유효성 검사 (특수문자만 있거나 공백 단어 방지)
-        const invalidWord = words.find(w => !w.trim() || /^[!@#$%^&*(),.?":{}|<>+=\-_'~` ]+$/.test(w));
-        if (invalidWord) {
-            if (window.showToast) window.showToast(`유효하지 않은 단어가 있습니다: '${invalidWord}'`, "warning");
-            else alert(`유효하지 않은 단어가 있습니다: '${invalidWord}'`);
-            return;
-        }
-
-        const duplicates = getDuplicates(words);
-        if (duplicates.length > 0) {
-            const msg = `중복된 단어: ${duplicates.join(', ')}`;
-            if (window.showToast) window.showToast(msg, "warning");
-            else alert(msg);
-            return;
-        }
-        
-        let title = prompt("테마 제목 입력 (최대 20자):");
-        if (!title) return;
-        title = title.trim();
-        if (title.length > 20) {
-            if (window.showToast) window.showToast("테마 제목은 최대 20자까지 가능합니다.", "warning");
-            else alert("테마 제목은 최대 20자까지 가능합니다.");
-            return;
-        }
-        if (/^[!@#$%^&*(),.?":{}|<>+=\-_'~` ]+$/.test(title)) {
-            if (window.showToast) window.showToast("유효한 제목을 입력해 주세요.", "warning");
-            return;
-        }
-
-        // 로컬 스토리지 저장 헬퍼
-        const saveLocal = () => {
-            let localThemes = [];
-            try {
-                localThemes = JSON.parse(localStorage.getItem('my_local_themes')) || [];
-            } catch (e) {
-                localThemes = [];
-            }
-            localThemes.push({
-                id: 'local_' + Date.now(),
-                title: title,
-                words: words,
-                creator: 'Local',
-                created_at: new Date().toISOString()
-            });
-            localStorage.setItem('my_local_themes', JSON.stringify(localThemes));
-        };
-
-        try {
-            const res = await fetch('/api/themes', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title, words, userId: myUserId })
-            });
-            if (res.ok) {
-                if (window.showToast) window.showToast("서버 DB에 저장되었습니다!", "success");
-                else alert("저장되었습니다!");
-            } else {
-                // DB 저장 실패 시 로컬 스토리지 Fallback 저장
-                saveLocal();
-                if (window.showToast) window.showToast("서버 저장 실패: 로컬 브라우저에 저장 완료!", "success");
-                else alert("로컬에 저장 완료!");
-            }
-        } catch (e) {
-            // DB 연결 불가능 시 로컬 스토리지 Fallback 저장
-            saveLocal();
-            if (window.showToast) window.showToast("네트워크 연결 실패: 로컬 브라우저에 저장 완료!", "success");
-            else alert("로컬에 저장 완료!");
-        }
-    });
-
     // AI 생성 로딩 모달 취소 버튼 이벤트 바인딩
     const loadingCancelBtn = document.getElementById('ai-loading-cancel-btn');
+    // [이슈 해결] 구형 숨김 시작 버튼(#start-game-bingo)과 신형 대기방 시작 버튼(#integrated-start-btn) 상태 동기화 헬퍼
+    // 주의: #start-game-bingo.disabled = true 로 설정하면 #integrated-start-btn의 대리 .click() 이벤트가 발화하지 않으므로,
+    // disabled 속성은 건드리지 않고 window.isFetchingTheme / window.aiCooldownEndTime 가드와 시각적 상태만 동기화합니다.
+    function syncBingoStartBtn(text, isBusy = false) {
+        const startBtn = document.getElementById('start-game-bingo');
+        if (startBtn) {
+            startBtn.textContent = text;
+            startBtn.disabled = false;
+        }
+        if (typeof window.updateIntegratedStartBtnState === 'function') {
+            window.updateIntegratedStartBtnState();
+        }
+    }
+
     if (loadingCancelBtn) {
         loadingCancelBtn.addEventListener('click', () => {
             if (!amIHost) return; // 방장만 취소 가능
 
-            if (confirm("주제 단어 생성을 취소하시겠습니까?")) {
-                window.isFetchingTheme = false;
-
-                // 서버에 취소 소켓 전송
-                socket.emit('cancel theme generation');
-
-                // 호스트 UI 컨트롤 복구
-                const themeInput = document.getElementById('theme-topic-input');
-                const startGameBtn = document.getElementById('start-game-bingo');
-
-                if (window.aiCooldownInterval) {
-                    clearInterval(window.aiCooldownInterval);
-                    window.aiCooldownInterval = null;
-                }
-                window.aiCooldownEndTime = null;
-
-                if (startGameBtn) {
-                    startGameBtn.textContent = "게임 시작";
-                    startGameBtn.disabled = false;
-                }
-                if (themeInput) themeInput.disabled = false;
-
-                resetAILoader();
-                if (window.showToast) window.showToast("단어 생성이 취소되었습니다.", "info");
+            const inFallback = document.getElementById('ai-fallback-view')?.classList.contains('visible');
+            window.isFetchingTheme = false;
+            window.aiThemeCanceled = true;
+            if (window.aiThemeAbortController) {
+                try { window.aiThemeAbortController.abort(); } catch (_) {}
+                window.aiThemeAbortController = null;
             }
+
+            // 서버에 취소 소켓 전송
+            socket.emit('cancel theme generation');
+
+            // 호스트 UI 컨트롤 복구
+            const themeInput = document.getElementById('theme-topic-input');
+
+            if (window.aiCooldownInterval) {
+                clearInterval(window.aiCooldownInterval);
+                window.aiCooldownInterval = null;
+            }
+            window.aiCooldownEndTime = null;
+
+            syncBingoStartBtn("게임 시작", false);
+            if (themeInput) themeInput.disabled = false;
+
+            resetAILoader();
+            if (!inFallback && window.showToast) window.showToast("단어 생성이 취소되었습니다.", "info");
         });
+    }
+
+    let currentDraftTopic = '';
+
+    function getStage1DraftKey() {
+        return `pp_bingo_draft_${window.roomId || 'default'}`;
+    }
+
+    function saveStage1Draft() {
+        const inputs = document.querySelectorAll('.board-input');
+        if (inputs.length !== 25) return;
+        try {
+            const words = Array.from(inputs, inp => inp.value || '');
+            sessionStorage.setItem(getStage1DraftKey(), JSON.stringify({
+                topic: currentDraftTopic,
+                words,
+                rerollCount
+            }));
+        } catch (e) {}
+    }
+
+    function loadStage1Draft(topic) {
+        try {
+            const raw = sessionStorage.getItem(getStage1DraftKey());
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || parsed.topic !== topic || !Array.isArray(parsed.words) || parsed.words.length !== 25) {
+                return null;
+            }
+            return parsed;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function clearStage1Draft() {
+        try {
+            sessionStorage.removeItem(getStage1DraftKey());
+        } catch (e) {}
+    }
+
+    function updateFilledCellsCount() {
+        const inputs = document.querySelectorAll('.board-input');
+        let filled = 0;
+        inputs.forEach(inp => { if (inp.value.trim()) filled++; });
+        saveStage1Draft();
+        const indicator = document.getElementById('filled-cells-indicator');
+        if (indicator) {
+            if (isRerollMode) {
+                indicator.textContent = '리롤 모드: 교체할 빙고 칸을 클릭하세요';
+            } else if (filled >= 25) {
+                indicator.innerHTML = `<strong id="filled-cells-count">25</strong> / 25 입력 완료`;
+            } else {
+                indicator.innerHTML = `채운 칸: <strong id="filled-cells-count">${filled}</strong> / 25`;
+            }
+            return;
+        }
+        const countEl = document.getElementById('filled-cells-count');
+        if (countEl) countEl.textContent = filled;
     }
 
     readyButton.addEventListener('click', () => {
@@ -657,9 +860,10 @@
             socket.emit('cancel ready');
 
             isMyReady = false;
-            readyButton.textContent = "준비 완료";
-            readyButton.style.background = "linear-gradient(135deg, #6366f1, #a855f7)";
-            readyButton.style.boxShadow = "0 4px 15px rgba(99, 102, 241, 0.3)";
+            readyButton.innerHTML = '<span id="ready-btn-text">준비 완료</span>';
+            readyButton.classList.remove('is-ready');
+            readyButton.style.background = "";
+            readyButton.style.boxShadow = "";
             readyButton.disabled = false;
 
             document.querySelectorAll('.board-input').forEach(input => {
@@ -701,15 +905,15 @@
             rerollBtn.classList.remove('reroll-active');
             rerollBtn.disabled = true;
         }
-        if (shuffleBtn) {
-            shuffleBtn.disabled = true;
-        }
+        if (shuffleBtn) shuffleBtn.disabled = true;
+        if (autoFillBtn) autoFillBtn.disabled = true;
         inputs.forEach(input => input.classList.remove('rerollable'));
 
         isMyReady = true;
-        readyButton.textContent = "준비 해제";
-        readyButton.style.background = "linear-gradient(135deg, #ff7675, #ee5253)";
-        readyButton.style.boxShadow = "0 4px 15px rgba(238, 82, 83, 0.3)";
+        readyButton.innerHTML = '<span id="ready-btn-text">준비 해제</span>';
+        readyButton.classList.add('is-ready');
+        readyButton.style.background = "";
+        readyButton.style.boxShadow = "";
 
         inputs.forEach(input => {
             input.disabled = true;
@@ -726,17 +930,17 @@
     if (shuffleBtn) {
         shuffleBtn.addEventListener('click', () => {
             if (isMyReady) return;
-            
+
             const inputs = document.querySelectorAll('.board-input');
             const words = [];
             inputs.forEach(input => words.push(input.value.trim()));
-            
+
             const shuffled = [...words].sort(() => Math.random() - 0.5);
             inputs.forEach((input, index) => {
                 input.value = shuffled[index] || '';
+                input.style.fontSize = input.value ? getCellFontSize(input.value) : '';
             });
-            
-            if (window.showToast) window.showToast("빙고판 배치가 섞였습니다!", "info");
+
         });
     }
 
@@ -747,206 +951,56 @@
                 if (window.showToast) window.showToast("리롤을 더 이상 사용할 수 없습니다.", "warning");
                 return;
             }
-            
+
             isRerollMode = !isRerollMode;
             const inputs = document.querySelectorAll('.board-input');
-            
+
             if (isRerollMode) {
                 rerollBtn.classList.add('reroll-active');
                 inputs.forEach(input => input.classList.add('rerollable'));
+                updateFilledCellsCount();
                 if (window.showToast) window.showToast("교체할 빙고 칸을 선택하세요!", "info");
             } else {
                 rerollBtn.classList.remove('reroll-active');
                 inputs.forEach(input => input.classList.remove('rerollable'));
+                updateFilledCellsCount();
             }
         });
     }
 
-    async function loadThemes() {
-        if (systemThemeList) systemThemeList.innerHTML = '<li>로딩 중...</li>';
-        if (myThemeList) myThemeList.innerHTML = '<li>로딩 중...</li>';
-
-        let localThemes = [];
-        try {
-            localThemes = JSON.parse(localStorage.getItem('my_local_themes')) || [];
-        } catch (e) {
-            localThemes = [];
-        }
-
-        const renderThemesList = (themes) => {
-            if (systemThemeList) systemThemeList.innerHTML = '';
-            if (myThemeList) myThemeList.innerHTML = '';
-
-            // DB 테마 목록에 로컬 스토리지 테마를 중복 없이 병합
-            const allThemes = [...themes];
-            localThemes.forEach(lt => {
-                if (!allThemes.some(t => t.id === lt.id)) {
-                    allThemes.push(lt);
-                }
-            });
-
-            allThemes.forEach(theme => {
-                const li = document.createElement('li');
-                const titleSpan = document.createElement('span');
-                titleSpan.textContent = theme.title;
-                titleSpan.style.flexGrow = "1";
-                titleSpan.style.fontWeight = "bold";
-                titleSpan.style.cursor = "pointer";
-                titleSpan.onclick = () => { selectTheme(theme.id); };
-                
-                if (theme.creator === 'System') {
-                    li.appendChild(titleSpan);
-                    const tag = document.createElement('span');
-                    tag.textContent = "추천 ⭐";
-                    tag.style.fontSize = "0.8rem";
-                    tag.style.color = "#e67e22";
-                    li.appendChild(tag);
-                    if (systemThemeList) systemThemeList.appendChild(li);
-                } else {
-                    const delBtn = document.createElement('button');
-                    delBtn.textContent = '삭제';
-                    delBtn.className = 'delete-theme-btn';
-                    delBtn.onclick = (e) => { e.stopPropagation(); deleteTheme(theme.id); };
-                    li.appendChild(titleSpan);
-                    li.appendChild(delBtn);
-                    if (myThemeList) myThemeList.appendChild(li);
-                }
-            });
-
-            if (systemThemeList && systemThemeList.children.length === 0) systemThemeList.innerHTML = '<li style="color:#999">기본 테마 없음</li>';
-            if (myThemeList && myThemeList.children.length === 0) myThemeList.innerHTML = '<li style="color:#999">저장된 테마 없음</li>';
-        };
-
-        try {
-            const res = await fetch(`/api/themes?userId=${myUserId}`);
-            if (res.ok) {
-                const themes = await res.json();
-                renderThemesList(themes);
-            } else {
-                // 서버 오류 시 로컬 스토리지의 테마 목록으로 채우기
-                renderThemesList([]);
-                if (window.showToast) window.showToast("서버 목록 로드 실패: 로컬 테마만 표시합니다.", "warning");
-            }
-        } catch (e) {
-            // 네트워크 끊겼을 때 로컬 테마만 출력
-            renderThemesList([]);
-            if (window.showToast) window.showToast("네트워크 장애: 로컬 테마만 표시합니다.", "warning");
-        }
-    }
-
-    async function deleteTheme(id) {
-        if (!confirm("삭제하시겠습니까?")) return;
-
-        // 로컬 테마인 경우
-        if (typeof id === 'string' && id.startsWith('local_')) {
-            try {
-                let localThemes = JSON.parse(localStorage.getItem('my_local_themes')) || [];
-                localThemes = localThemes.filter(t => t.id !== id);
-                localStorage.setItem('my_local_themes', JSON.stringify(localThemes));
-                if (window.showToast) window.showToast("로컬 테마가 삭제되었습니다.", "success");
-                loadThemes();
-            } catch (e) {
-                if (window.showToast) window.showToast("로컬 삭제 실패", "error");
-            }
-            return;
-        }
-
-        // DB 테마인 경우
-        try {
-            const res = await fetch(`/api/themes/${id}?userId=${myUserId}`, { method: 'DELETE' });
-            if (res.ok) {
-                if (window.showToast) window.showToast("삭제되었습니다.", "success");
-                loadThemes();
-            } else {
-                if (window.showToast) window.showToast("서버 삭제 실패", "error");
-            }
-        } catch (e) {
-            if (window.showToast) window.showToast("네트워크 오류로 삭제 불가", "error");
-        }
-    }
-
     function updateRerollUI() {
-        // [셔플 버튼 독립 제어] 준비 완료 상태가 아니면 셔플은 항상 사용 가능
-        if (shuffleBtn) {
-            shuffleBtn.disabled = isMyReady;
+        const hasPresetTheme = currentThemeWords.length >= 25;
+
+        // [셔플/자동채우기 버튼 제어]
+        // - AI 주제 모드(이미 25칸이 채워진 상태)에서는 '자동 채우기'를 숨기고 [셔플 | 단어 리롤]만 노출
+        // - 자유 주제 모드(빈칸 시작)에서는 '단어 리롤'을 숨기고 [자동 채우기 | 셔플]만 노출
+        if (shuffleBtn) shuffleBtn.disabled = isMyReady;
+        if (autoFillBtn) {
+            autoFillBtn.style.display = hasPresetTheme ? 'none' : 'flex';
+            autoFillBtn.disabled = isMyReady;
         }
 
         if (!rerollBtn || !rerollCountDisplay) return;
-        
-        if (maxRerollLimit > 0 && rerollCount < maxRerollLimit) {
+
+        if (maxRerollLimit <= 0) {
+            rerollBtn.style.display = 'none';
+            rerollBtn.disabled = true;
+            rerollBtn.classList.remove('reroll-active');
+            isRerollMode = false;
+            document.querySelectorAll('.board-input').forEach(input => input.classList.remove('rerollable'));
+            return;
+        }
+
+        rerollBtn.style.display = 'flex';
+        if (rerollCount < maxRerollLimit) {
             rerollBtn.disabled = isMyReady;
-            rerollCountDisplay.textContent = `${rerollCount}/${maxRerollLimit}`;
+            rerollCountDisplay.textContent = `${rerollCount}/${maxRerollLimit} 사용`;
         } else {
             rerollBtn.disabled = true;
             rerollBtn.classList.remove('reroll-active');
             isRerollMode = false;
             document.querySelectorAll('.board-input').forEach(input => input.classList.remove('rerollable'));
-            
-            if (maxRerollLimit === 0) {
-                rerollCountDisplay.textContent = `불가`;
-            } else {
-                rerollCountDisplay.textContent = `완료`;
-            }
-        }
-    }
-
-    async function selectTheme(id) {
-        const applyTheme = (title, words) => {
-            if (confirm(`'${title}' 테마를 불러와서 채울까요?`)) {
-                themeModal.style.display = 'none';
-                
-                // [리롤 & 셔플 연동] 전체 단어 목록 저장 및 횟수 리셋
-                currentThemeWords = [...words];
-                rerollCount = 0;
-                maxRerollLimit = Math.max(0, currentThemeWords.length - 25);
-                isRerollMode = false;
-                if (rerollBtn) {
-                    rerollBtn.classList.remove('reroll-active');
-                }
-                updateRerollUI();
-
-                const shuffled = [...words].sort(() => Math.random() - 0.5);
-                const inputs = document.querySelectorAll('.board-input');
-                inputs.forEach((input, index) => { 
-                    if (shuffled[index]) input.value = shuffled[index]; 
-                    else input.value = '';
-                    input.classList.remove('rerollable');
-                });
-                if (window.showToast) window.showToast("자동 입력 완료!", "success");
-            }
-        };
-
-        // 로컬 테마인 경우
-        if (typeof id === 'string' && id.startsWith('local_')) {
-            try {
-                const localThemes = JSON.parse(localStorage.getItem('my_local_themes')) || [];
-                const found = localThemes.find(t => t.id === id);
-                if (found) {
-                    let words = found.words;
-                    if (typeof words === 'string') words = JSON.parse(words);
-                    applyTheme(found.title, words);
-                } else {
-                    if (window.showToast) window.showToast("해당 로컬 테마를 찾을 수 없습니다.", "error");
-                }
-            } catch (e) {
-                if (window.showToast) window.showToast("로컬 로드 오류", "error");
-            }
-            return;
-        }
-
-        // DB 테마인 경우
-        try {
-            const res = await fetch(`/api/themes/${id}`);
-            if (res.ok) {
-                const data = await res.json();
-                let words = data.words;
-                if (typeof words === 'string') words = JSON.parse(words);
-                applyTheme(data.title, words);
-            } else {
-                if (window.showToast) window.showToast("서버에서 테마를 조회하지 못했습니다.", "error");
-            }
-        } catch (e) {
-            if (window.showToast) window.showToast("불러오기 실패: 네트워크 연결 오류", "error");
+            rerollCountDisplay.textContent = `완료`;
         }
     }
 
@@ -960,6 +1014,8 @@
 
     if (startGameBtn) {
         startGameBtn.addEventListener('click', async () => {
+            if (window.isFetchingTheme) return;
+
             // [버그 방지] 결과창이 열려 있는 동안에는 AI 주제 생성 및 게임 시작 완전 차단
             if (resultModal && resultModal.style.display === 'block') {
                 if (window.showToast) window.showToast('아직 결과를 확인 중인 플레이어가 있습니다.', 'warning');
@@ -972,7 +1028,7 @@
                 if (window.showToast) {
                     window.showToast('빙고 게임은 최소 2명 이상이어야 시작할 수 있습니다!', 'error');
                 } else {
-                    alert("🚫 최소 2명이 모여야 합니다.");
+                    alert("최소 2명이 모여야 합니다.");
                 }
                 return;
             }
@@ -988,11 +1044,10 @@
             function startLocalCooldown(seconds) {
                 if (window.aiCooldownInterval) clearInterval(window.aiCooldownInterval);
 
-                startGameBtn.disabled = true;
                 if (themeInput) themeInput.disabled = true;
 
                 let remaining = seconds;
-                startGameBtn.textContent = `생성 쿨타임 대기 (${remaining}초)...⏳`;
+                syncBingoStartBtn(`생성 쿨타임 대기 (${remaining}초)`, true);
 
                 window.aiCooldownInterval = setInterval(() => {
                     remaining--;
@@ -1001,11 +1056,10 @@
                         window.aiCooldownInterval = null;
                         window.aiCooldownEndTime = null;
 
-                        startGameBtn.textContent = "게임 시작";
-                        startGameBtn.disabled = false;
+                        syncBingoStartBtn("게임 시작", false);
                         if (themeInput) themeInput.disabled = false;
                     } else {
-                        startGameBtn.textContent = `생성 쿨타임 대기 (${remaining}초)...⏳`;
+                        syncBingoStartBtn(`생성 쿨타임 대기 (${remaining}초)`, true);
                     }
                 }, 1000);
             }
@@ -1026,39 +1080,33 @@
                     if (window.showToast) window.showToast('자음만으로는 주제를 생성할 수 없어요. 단어나 카테고리를 입력해주세요! (예: K-POP, 한국 음식)', 'warning');
                     return;
                 }
-                const originalText = startGameBtn.textContent;
-                startGameBtn.textContent = "단어를 구성하는 중입니다...⏳";
-                startGameBtn.disabled = true;
+                window.isFetchingTheme = true;
+                window.aiThemeCanceled = false;
+                if (window.aiThemeAbortController) {
+                    try { window.aiThemeAbortController.abort(); } catch (_) {}
+                }
+                window.aiThemeAbortController = new AbortController();
+                syncBingoStartBtn("단어 구성 중...", true);
                 if (themeInput) themeInput.disabled = true;
 
-                const progressContainer = document.getElementById('ai-loading-modal');
-                const progressBar = document.getElementById('ai-progress-bar');
-                const progressStep = document.getElementById('ai-progress-step');
-                const cancelBtn = document.getElementById('ai-loading-cancel-btn');
-
-                if (progressContainer) {
-                    progressContainer.style.display = 'flex';
-                    if (progressBar) progressBar.style.width = '0%';
-                    if (progressStep) progressStep.innerHTML = '<i class="fas fa-cog fa-spin" style="margin-right: 6px;"></i> 단어 생성 준비 중...';
-                    if (cancelBtn) cancelBtn.style.display = 'block'; // 방장은 항상 취소 노출
-                }
-
-                window.isFetchingTheme = true;
+                startAILoader(topic, "단어 생성 준비 중...");
 
                 try {
+                    const currentClientId = (typeof myClientId !== 'undefined' && myClientId) ? myClientId : (localStorage.getItem('pp_client_id') || '');
                     const res = await fetch('/api/themes/generate', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ title: topic, userId: myUserId, roomId: window.roomId })
+                        signal: window.aiThemeAbortController.signal,
+                        body: JSON.stringify({ title: topic, userId: myUserId, clientId: currentClientId, roomId: window.roomId })
                     });
-                    
-                    if (!window.isFetchingTheme) {
+
+                    if (!window.isFetchingTheme || window.aiThemeCanceled) {
                         return; // 중간에 취소된 경우 중단
                     }
 
                     const data = await res.json();
 
-                    if (!window.isFetchingTheme) {
+                    if (!window.isFetchingTheme || window.aiThemeCanceled) {
                         return; // 중간에 취소된 경우 중단
                     }
 
@@ -1073,38 +1121,108 @@
                             startLocalCooldown(30);
                         } else {
                             // 캐시 히트 시에는 즉시 입력창 및 버튼 원복
-                            startGameBtn.textContent = originalText;
-                            startGameBtn.disabled = false;
+                            syncBingoStartBtn("게임 시작", false);
                             if (themeInput) themeInput.disabled = false;
                         }
 
-                        setTimeout(() => { if (progressContainer) progressContainer.style.display = 'none'; }, 1000);
+                        // DB 캐시 히트 등으로 너무 빨리 응답해도 최소 3초간 러닝 애니메이션 노출
+                        const elapsed = Date.now() - aiLoaderStartTs;
+                        const completeDelay = Math.max(0, 3000 - elapsed - 450);
+                        if (completeDelay > 0) {
+                            updateAILoaderStage("기존 단어 목록 발견! 바로 시작합니다.", 96);
+                            await waitAILoaderDelay(completeDelay);
+                            if (window.aiThemeCanceled) return;
+                        }
+
+                        completeAILoader("준비 완료! 빙고판으로 이동합니다.");
+                        await waitAILoaderDelay(completeDelay > 0 ? 450 : 750);
+                        if (window.aiThemeCanceled) return;
+                        resetAILoader();
                     } else {
-                        // 서버 측에서 쿨다운 에러(429)를 반환했을 때 대응
+                        // 실패 시 고정 크기 칠판 모달 안에서 즉시 대안(기본 테마 / 직접 채우기 / 다시 시도) 제시
                         if (res.status === 429 && data.error === 'cooldown') {
                             const remaining = data.remainingTime || 30;
                             window.aiCooldownEndTime = Date.now() + (remaining * 1000);
                             startLocalCooldown(remaining);
                         } else {
-                            // 일반 실패 시 즉시 입력 및 버튼 복구
-                            const msg = "단어 생성 실패: " + (data.message || data.error || "알 수 없는 오류");
-                            if (window.showToast) window.showToast(msg, "error");
-                            else alert(msg);
-                            startGameBtn.textContent = originalText;
-                            startGameBtn.disabled = false;
+                            syncBingoStartBtn("게임 시작", false);
                             if (themeInput) themeInput.disabled = false;
                         }
-                        if (progressContainer) progressContainer.style.display = 'none';
+
+                        const isGlobalExhausted = data.error === 'global_quota_exhausted';
+                        const isInvalid = data.error === 'invalid_topic' || data.error === 'too_narrow';
+                        const canRetry = !isInvalid && !isGlobalExhausted;
+                        showAIFallbackView({
+                            title: isGlobalExhausted ? '오늘의 AI 생성 마감' : (isInvalid ? '주제를 다시 확인해 주세요' : '단어 생성이 잠시 막혔어요'),
+                            message: data.message || data.error || "단어를 가져오지 못했습니다.",
+                            fallbackThemes: Array.isArray(data.fallbackThemes) ? data.fallbackThemes : [],
+                            allowRetry: canRetry,
+                            isInvalid,
+                            onSelectTheme: (picked) => {
+                                resetAILoader();
+                                if (themeInput) themeInput.value = picked.title;
+                                socket.emit('init theme mode', {
+                                    roomId: window.roomId,
+                                    topic: picked.title,
+                                    winLines: selectedLines,
+                                    turnOrder: selectedOrder,
+                                    turnTimeLimit: turnTime,
+                                    useEvents: document.getElementById('bingo-use-events')?.value === 'true',
+                                    presetWords: picked.words
+                                });
+                            },
+                            onManualFill: () => {
+                                resetAILoader();
+                                if (themeInput) themeInput.value = '';
+                                socket.emit('init theme mode', {
+                                    roomId: window.roomId,
+                                    topic: '',
+                                    winLines: selectedLines,
+                                    turnOrder: selectedOrder,
+                                    turnTimeLimit: turnTime,
+                                    useEvents: document.getElementById('bingo-use-events')?.value === 'true',
+                                    presetWords: null
+                                });
+                            },
+                            onRetry: () => {
+                                resetAILoader();
+                                const startBtnEl = document.getElementById('start-game-bingo');
+                                if (startBtnEl) startBtnEl.click();
+                            }
+                        });
                         return;
                     }
                 } catch (e) {
                     window.isFetchingTheme = false;
-                    if (window.showToast) window.showToast("서버 연결 오류가 발생했습니다.", "error");
-                    else alert("서버 연결 오류가 발생했습니다.");
-                    startGameBtn.textContent = originalText;
-                    startGameBtn.disabled = false;
+                    syncBingoStartBtn("게임 시작", false);
                     if (themeInput) themeInput.disabled = false;
-                    if (progressContainer) progressContainer.style.display = 'none';
+                    if (e && e.name === 'AbortError' || window.aiThemeCanceled) {
+                        resetAILoader();
+                        return;
+                    }
+                    showAIFallbackView({
+                        message: "서버와 연결이 끊어졌어요. 다시 시도하거나 빙고 칸을 직접 채워보세요.",
+                        fallbackThemes: [],
+                        allowRetry: true,
+                        onManualFill: () => {
+                            resetAILoader();
+                            if (themeInput) themeInput.value = '';
+                            socket.emit('init theme mode', {
+                                roomId: window.roomId,
+                                topic: '',
+                                winLines: selectedLines,
+                                turnOrder: selectedOrder,
+                                turnTimeLimit: turnTime,
+                                useEvents: document.getElementById('bingo-use-events')?.value === 'true',
+                                presetWords: null
+                            });
+                        },
+                        onRetry: () => {
+                            resetAILoader();
+                            const startBtnEl = document.getElementById('start-game-bingo');
+                            if (startBtnEl) startBtnEl.click();
+                        }
+                    });
                     return;
                 }
             }
@@ -1147,6 +1265,10 @@
     });
 
     socket.on('bingo progress update', (progressMap) => {
+        if (popupActive) {
+            pendingProgressMap = progressMap;
+            return;
+        }
         currentProgressMap = progressMap;
         if (window.gameType === 'bingo') {
             window.renderBingoUsers(currentUsers, amIHost);
@@ -1164,7 +1286,8 @@
 
         const limitVal = settings.turnTimeLimit !== undefined ? settings.turnTimeLimit : (settings.turnTime !== undefined ? settings.turnTime : 15);
         const timeLimitText = limitVal > 0 ? `${limitVal}초` : "무제한";
-        const topicText = settings.topic ? `<span style="color:#2ecc71; font-weight:700;">${settings.topic}</span>` : "자유 주제";
+        const safeTopic = settings.topic ? (window.escapeHtml ? window.escapeHtml(settings.topic) : settings.topic) : '';
+        const topicText = safeTopic ? `<span style="color:#2ecc71; font-weight:700;">${safeTopic}</span>` : "자유 주제";
         const eventsText = settings.useEvents ? "ON" : "OFF";
 
         const html = `
@@ -1188,7 +1311,7 @@
                 </div>
                 <div class="lobby-settings-item" style="grid-column: span 2; text-align: center; margin-top: 4px;">
                     <span class="lobby-settings-label" style="margin-bottom: 4px;">AI 생성 주제</span>
-                    <span class="lobby-settings-val"><span style="background: rgba(46, 204, 113, 0.12); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; padding: 4px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: bold; display: inline-block;">${settings.topic ? settings.topic : '자유 주제'}</span></span>
+                    <span class="lobby-settings-val"><span style="background: rgba(46, 204, 113, 0.12); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; padding: 4px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: bold; display: inline-block;">${safeTopic ? safeTopic : '자유 주제'}</span></span>
                 </div>
             </div>
         `;
@@ -1228,96 +1351,93 @@
         }
     });
 
-    // AI 생성 진행률 수신
+    // AI 생성 진행률 수신 (방장/게스트 공통 칠판 로더 동기화)
     socket.on('theme progress', (data) => {
         const progressContainer = document.getElementById('ai-loading-modal');
-        const progressBar = document.getElementById('ai-progress-bar');
-        const progressStep = document.getElementById('ai-progress-step');
-        const cancelBtn = document.getElementById('ai-loading-cancel-btn');
+        if (!progressContainer) return;
 
-        if (progressContainer && progressBar) {
-            progressContainer.style.display = 'flex';
-            if (cancelBtn) {
-                cancelBtn.style.display = amIHost ? 'block' : 'none'; // 방장만 취소 노출
+        const stepMsg = data.step || "단어 생성 중...";
+
+        // 취소 이벤트는 방장/게스트 모두 즉시 로더 종료
+        if (data.canceled || stepMsg === '취소됨') {
+            window.isFetchingTheme = false;
+            if (!amIHost && window.showToast) {
+                window.showToast("단어 생성 요청이 취소되었습니다.", "warning");
+            }
+            if (amIHost) {
+                const themeInput = document.getElementById('theme-topic-input');
+                syncBingoStartBtn("게임 시작", false);
+                if (themeInput) themeInput.disabled = false;
+            }
+            resetAILoader();
+            return;
+        }
+
+        // 방장이 직접 취소한 경우 뒤늦게 도착하는 서버 진행률/완료 패킷 무시 (재로딩·자동 시작 방지)
+        if (amIHost && window.aiThemeCanceled) {
+            return;
+        }
+
+        // 방장이 이미 폴백 뷰를 보고 있으면 소켓 진행률로 덮어쓰지 않음
+        if (amIHost && document.getElementById('ai-fallback-view')?.classList.contains('visible')) {
+            return;
+        }
+
+        if (progressContainer.style.display !== 'flex') {
+            startAILoader('', stepMsg);
+        }
+
+        if (typeof data.percent === 'number' && data.percent > 0) {
+            updateAILoaderStage(stepMsg, data.percent);
+        }
+
+        // 실패 문구 핸들링
+        if (data.percent === 0 && (stepMsg.includes('실패') || stepMsg.includes('못했습니다'))) {
+            if (window.showToast) {
+                const toastType = stepMsg.includes('쿨타임') ? "warning" : "error";
+                window.showToast(stepMsg, toastType);
             }
 
-            // 실시간 작업 현황 문구 출력 (방장/게스트 문구 완벽 통일)
-            if (progressStep) {
-                const stepMsg = data.step || "단어 생성 중...";
-                const percentSuffix = data.percent !== undefined ? ` (${data.percent}%)` : "";
-                progressStep.innerHTML = `<i class="fas fa-cog fa-spin" style="margin-right: 6px;"></i> ${stepMsg}${percentSuffix}`;
-            }
-
-            // 가상 스무스 로더 타이머 기동 (미세하게 매초마다 차오르게 함)
-            if (!aiFakeProgressInterval) {
-                aiFakePercent = data.percent;
-                progressBar.style.width = `${aiFakePercent}%`;
-
-                aiFakeProgressInterval = setInterval(() => {
-                    if (aiFakePercent < 95) {
-                        aiFakePercent += 0.4; // 100ms 당 0.4%씩 부드럽게 증가시킴
-                        progressBar.style.width = `${aiFakePercent}%`;
-                    }
-                }, 100);
-            }
-
-            // 실제 서버 진행도 수신 시 강제 연동 보정
-            if (data.percent > aiFakePercent) {
-                aiFakePercent = data.percent;
-                progressBar.style.width = `${aiFakePercent}%`;
-            }
-
-            // 실패 또는 취소 문구 핸들링
-            if (data.percent === 0 && (data.step.includes('실패') || data.step === '취소됨')) {
-                if (progressStep) {
-                    if (data.step === '취소됨') {
-                        progressStep.innerHTML = `<i class="fas fa-ban" style="margin-right: 8px; color: #ff7675;"></i> 단어 생성 요청이 취소되었습니다.`;
-                    } else {
-                        progressStep.innerHTML = `<i class="fas fa-exclamation-triangle" style="margin-right: 8px; color: #ef4444;"></i> ${data.step}`;
-                    }
+            if (amIHost) {
+                const themeInput = document.getElementById('theme-topic-input');
+                if (window.aiCooldownInterval) {
+                    clearInterval(window.aiCooldownInterval);
+                    window.aiCooldownInterval = null;
                 }
-                
-                // 모든 참여자(호스트/게스트)에게 토스트 팝업으로 명확하게 실패 원인 안내
-                if (window.showToast) {
-                    const toastMsg = data.step === '취소됨' 
-                        ? "단어 생성 요청이 취소되었습니다." 
-                        : `${data.step}`;
-                    const toastType = (data.step === '취소됨' || data.step.includes('쿨타임')) ? "warning" : "error";
-                    window.showToast(toastMsg, toastType);
-                }
-                
-                if (amIHost) {
-                    // 방장 UI 복원
-                    const themeInput = document.getElementById('theme-topic-input');
-                    const startGameBtn = document.getElementById('start-game-bingo');
-                    if (window.aiCooldownInterval) {
-                        clearInterval(window.aiCooldownInterval);
-                        window.aiCooldownInterval = null;
-                    }
-                    window.aiCooldownEndTime = null;
-                    if (startGameBtn) {
-                        startGameBtn.textContent = "게임 시작";
-                        startGameBtn.disabled = false;
-                    }
-                    if (themeInput) themeInput.disabled = false;
-                }
-                
-                setTimeout(resetAILoader, 1500);
+                window.aiCooldownEndTime = null;
+                syncBingoStartBtn("게임 시작", false);
+                if (themeInput) themeInput.disabled = false;
+            } else {
+                setTimeout(resetAILoader, 1200);
             }
+            return;
+        }
 
-            // 완료
-            if (data.percent === 100) {
-                if (aiFakeProgressInterval) {
-                    clearInterval(aiFakeProgressInterval);
-                    aiFakeProgressInterval = null;
-                }
-                aiFakePercent = 100;
-                progressBar.style.width = '100%';
+        if (data.percent === 100 && !(amIHost && window.isFetchingTheme)) {
+            const elapsed = Date.now() - aiLoaderStartTs;
+            const completeDelay = Math.max(0, 3000 - elapsed - 450);
+            if (completeDelay > 0) {
+                updateAILoaderStage(stepMsg, 96);
+                aiCacheFinishTimer = setTimeout(() => {
+                    aiCacheFinishTimer = null;
+                    if (window.aiThemeCanceled) return;
+                    completeAILoader(stepMsg);
+                    aiCacheFinishTimer = setTimeout(() => {
+                        aiCacheFinishTimer = null;
+                        resetAILoader();
+                    }, 450);
+                }, completeDelay);
+            } else {
+                completeAILoader(stepMsg);
+                aiCacheFinishTimer = setTimeout(() => {
+                    aiCacheFinishTimer = null;
+                    resetAILoader();
+                }, 750);
             }
         }
 
         // [Bug Fix #7] 방장이 AI 생성 도중 새로고침하여 들어와서 대기 중일 때 자동 게임 시작 처리
-        if (data.percent === 100 && amIHost && !window.isFetchingTheme && data.words) {
+        if (data.percent === 100 && amIHost && !window.isFetchingTheme && !window.aiThemeCanceled && data.words) {
             const selectedLines = parseInt(document.getElementById('win-lines-select')?.value || '3');
             const selectedOrder = document.getElementById('turn-order-select')?.value || 'host_first';
             const turnTime = parseInt(document.getElementById('turn-time-limit')?.value || '15');
@@ -1338,50 +1458,124 @@
     });
 
     socket.on('update ready status', (data) => {
-        readyStatusDisplay.innerHTML = `준비 인원: <span style="color:#f1c40f">${data.ready}</span> / ${data.total}`;
+        const readyTextEl = document.getElementById('ready-status-text');
+        const totalTextEl = document.getElementById('total-status-text');
+        if (readyTextEl) readyTextEl.textContent = data.ready;
+        if (totalTextEl) totalTextEl.textContent = data.total;
+        if (readyStatusDisplay) {
+            readyStatusDisplay.innerHTML = `준비 현황: <strong>${data.ready}</strong> / ${data.total}`;
+        }
+        const unready = Math.max(0, (data.total || 0) - (data.ready || 0));
+        if (!isGameStarted && amIHost && hostManualStartBtn && hostManualStartBtn.disabled) {
+            const btnText = hostManualStartBtn.querySelector('#host-btn-text');
+            if (btnText) {
+                btnText.textContent = unready > 0 ? `게임 시작 (${unready}명 대기 중)` : '게임 시작 (준비 대기 중)';
+            }
+        }
         updateReadyStatusVisibility();
     });
 
     socket.on('game status update', (data) => { isGameStarted = data.started; });
 
     function processTurnUpdate(data) {
+        if (isErasePickMode) {
+            isErasePickMode = false;
+            document.querySelectorAll('.board-cell.erase-pickable').forEach(c => c.classList.remove('erase-pickable'));
+        }
+        if (eraserPickCountdownInterval) {
+            clearInterval(eraserPickCountdownInterval);
+            eraserPickCountdownInterval = null;
+        }
         if (data && Array.isArray(data.turnOrder)) {
             serverTurnOrder = data.turnOrder;
+        }
+        if (isNightStudyActive && data.currentTurnId !== nightStudyActorId) {
+            setNightStudyEffect(false);
+        } else if (isNightStudyActive && typeof data.extraTurns === 'number') {
+            setNightStudyEffect(true, nightStudyActorId, data.extraTurns);
         }
         currentTurnId = data.currentTurnId;
         currentTurnPlayerName = data.currentTurnName;
         document.querySelectorAll('.user-card').forEach(c => c.classList.remove('current-turn'));
+        document.querySelectorAll('.turn-tag-badge').forEach(b => b.remove());
         const currentCard = document.getElementById(`user-${currentTurnId}`);
-        if (currentCard) currentCard.classList.add('current-turn');
+        if (currentCard) {
+            currentCard.classList.add('current-turn');
+        }
+        updateTurnSlideIndicator(false);
         updateTurnTrack(currentUsers);
+
+        // 출석부 목표 서브태그 및 범례 바 활성화
+        const targetLinesTag = document.getElementById('bingo-target-lines-tag');
+        const rosterLegend = document.getElementById('bingo-roster-legend');
+        const rosterLegendRight = document.getElementById('bingo-roster-legend-right');
+        if (targetLinesTag) {
+            targetLinesTag.textContent = `목표: ${targetLines || 3}줄 완성`;
+            targetLinesTag.style.display = 'inline-block';
+        }
+        if (rosterLegendRight) {
+            rosterLegendRight.textContent = useEventsGlobal ? '줄(완성) · 찬스(잔여)' : '줄(완성)';
+        }
+        if (rosterLegend) rosterLegend.style.display = 'flex';
 
         if (socket.id === currentTurnId) {
             isMyTurn = true;
-            turnDisplay.classList.add('my-turn-glow');
-            turnDisplay.textContent = "👉 당신의 차례입니다!";
-            turnDisplay.style.backgroundColor = "rgba(46, 204, 113, 0.15)";
+            if (turnPill) {
+                turnPill.textContent = "내 차례";
+                turnPill.style.background = "var(--chalk-yellow, #FFE885)";
+                turnPill.style.color = "#2C1810";
+                turnPill.classList.add('is-my-turn');
+            }
+            if (turnActionText) turnActionText.textContent = "단어를 하나 선택하세요!";
+            if (mainTurnBanner) {
+                mainTurnBanner.style.display = 'flex';
+                mainTurnBanner.classList.remove('time-out');
+            }
             bingoBoard.classList.remove('inactive-board');
             bingoBoard.classList.add('active-board');
         } else {
             isMyTurn = false;
-            turnDisplay.classList.remove('my-turn-glow');
-            turnDisplay.textContent = `⏳ ${currentTurnPlayerName}님의 차례...`;
-            turnDisplay.style.backgroundColor = "rgba(255, 255, 255, 0.05)";
+            if (turnPill) {
+                turnPill.textContent = "진행 중";
+                turnPill.style.background = "var(--chalk-yellow, #FFE885)";
+                turnPill.style.color = "#2C1810";
+                turnPill.classList.remove('is-my-turn');
+            }
+            if (turnActionText) turnActionText.textContent = `${currentTurnPlayerName}님의 차례`;
+            if (mainTurnBanner) {
+                mainTurnBanner.style.display = 'flex';
+                mainTurnBanner.classList.remove('time-out');
+            }
             bingoBoard.classList.add('inactive-board');
             bingoBoard.classList.remove('active-board');
         }
-        turnDisplay.style.display = 'block';
+
+        // 턴 상태에 맞춰 찬스 버튼 활성화/비활성화 즉각 동기화
+        updateBingoActionButtons(checkBingoLines(myBoard, calledNumbers));
+
+        // 다음 차례 참가자 계산 및 표시
+        if (nextPlayerName && serverTurnOrder && serverTurnOrder.length > 0) {
+            const curIdx = serverTurnOrder.indexOf(currentTurnId);
+            if (curIdx !== -1) {
+                const nextId = serverTurnOrder[(curIdx + 1) % serverTurnOrder.length];
+                const nextUserCard = document.getElementById(`user-${nextId}`);
+                const nextNickEl = nextUserCard ? nextUserCard.querySelector('.nickname') : null;
+                let nextNick = nextNickEl ? nextNickEl.textContent.trim() : (nextId === socket.id ? "나" : "다음 참가자");
+                nextNick = nextNick.replace(/[✔✓⏳]/g, '').replace('차례', '').trim();
+                nextPlayerName.textContent = nextNick;
+            }
+        }
 
         // Timer logic
         if (data.turnTimeLimit > 0) {
             turnDuration = data.turnTimeLimit;
             turnStartTime = Date.now();
-            turnTimerBar.style.display = 'block';
+            if (turnTimerBar) turnTimerBar.style.display = 'none'; // 구형 타이머 중복 노출 차단
             updateTurnTimerUI();
             if (turnTimerInterval) clearInterval(turnTimerInterval);
             turnTimerInterval = setInterval(updateTurnTimerUI, 100);
         } else {
-            turnTimerBar.style.display = 'none';
+            if (turnTimerBar) turnTimerBar.style.display = 'none';
             if (turnTimerInterval) clearInterval(turnTimerInterval);
         }
 
@@ -1405,20 +1599,20 @@
         ];
     }
 
-    // percentage(0~100)에 따라 황금색/주황색 -> 적색 그라디언트 반환
+    // percentage(0~100)에 따라 황금색/주황색 -> 적색 그라디언트 반환 (2/5 지점인 40% 이하부터 빨간색 변환)
     function getTimerGradient(percentage) {
         const orange = [230, 126, 34];
         const yellow = [241, 196, 15];
         const red = [231, 76, 60];
 
         let base;
-        if (percentage >= 30) {
-            // 100% ~ 30% : 주황색 -> 노란색 (주황빛에서 노란빛 유지)
-            const t = (percentage - 30) / 70;
+        if (percentage >= 40) {
+            // 100% ~ 40% : 주황색 -> 노란색 (황금빛 유지)
+            const t = (percentage - 40) / 60;
             base = lerpColor(orange, yellow, t);
         } else {
-            // 30% ~ 0% : 주황색 -> 빨간색 (30% 이하부터 빨갛게 타오름)
-            const t = 1 - (percentage / 30);
+            // 40% ~ 0% (2/5 이하) : 주황색 -> 빨간색 (위기감 조성)
+            const t = 1 - (percentage / 40);
             base = lerpColor(orange, red, t);
         }
 
@@ -1427,38 +1621,251 @@
         return `linear-gradient(90deg, rgb(${dark.join(',')}), rgb(${base.join(',')}))`;
     }
 
-    // AI 생성용 부드러운 가상 로더 변수 및 함수
-    let aiFakeProgressInterval = null;
-    let aiFakePercent = 0;
+    // AI 생성용 칠판 러닝 로더 상태 및 헬퍼
+    let aiLoaderRaf = null;
+    let aiElapsedTimer = null;
+    let aiCacheFinishTimer = null;
+    let aiCacheFinishResolve = null;
+    let aiLoaderStartTs = 0;
+    let aiDisplayPercent = 0;
+    let aiTargetPercent = 0;
+
+    function renderAILoaderBar(pct) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        const pctEl = document.getElementById('ai-progress-percent');
+        const barEl = document.getElementById('ai-progress-bar');
+        const mascotEl = document.getElementById('ai-runner-mascot');
+        if (pctEl) pctEl.textContent = `${Math.floor(clamped)}%`;
+        if (barEl) {
+            barEl.style.width = `${clamped}%`;
+            barEl.classList.toggle('is-complete', clamped >= 100);
+        }
+        if (mascotEl) mascotEl.style.left = `${clamped}%`;
+    }
+
+    function stopAILoaderTimers() {
+        if (aiLoaderRaf) {
+            cancelAnimationFrame(aiLoaderRaf);
+            aiLoaderRaf = null;
+        }
+        if (aiElapsedTimer) {
+            clearInterval(aiElapsedTimer);
+            aiElapsedTimer = null;
+        }
+        if (aiCacheFinishTimer) {
+            clearTimeout(aiCacheFinishTimer);
+            aiCacheFinishTimer = null;
+        }
+        if (aiCacheFinishResolve) {
+            const resolve = aiCacheFinishResolve;
+            aiCacheFinishResolve = null;
+            resolve();
+        }
+    }
+
+    function waitAILoaderDelay(ms) {
+        if (ms <= 0) return Promise.resolve();
+        return new Promise((resolve) => {
+            aiCacheFinishResolve = resolve;
+            aiCacheFinishTimer = setTimeout(() => {
+                aiCacheFinishTimer = null;
+                aiCacheFinishResolve = null;
+                resolve();
+            }, ms);
+        });
+    }
+
+    function startAILoader(topicLabel, initialStep = '단어 생성 준비 중...') {
+        stopAILoaderTimers();
+        aiDisplayPercent = 0;
+        aiTargetPercent = 8;
+        aiLoaderStartTs = Date.now();
+
+        const modal = document.getElementById('ai-loading-modal');
+        const titleEl = document.getElementById('ai-loading-title');
+        const runnerView = document.getElementById('ai-runner-view');
+        const fallbackView = document.getElementById('ai-fallback-view');
+        const mascotEl = document.getElementById('ai-runner-mascot');
+        const stepEl = document.getElementById('ai-progress-step');
+        const elapsedEl = document.getElementById('ai-elapsed-text');
+        const cancelBtn = document.getElementById('ai-loading-cancel-btn');
+        const manualBtn = document.getElementById('ai-manual-fill-btn');
+        const retryBtn = document.getElementById('ai-retry-btn');
+
+        if (modal) modal.style.display = 'flex';
+        if (titleEl) titleEl.textContent = topicLabel ? `'${topicLabel}' 준비 중` : '주제 단어 준비 중';
+        if (runnerView) runnerView.classList.remove('hidden');
+        if (fallbackView) fallbackView.classList.remove('visible');
+        if (mascotEl) {
+            mascotEl.classList.add('is-running');
+            const myColor = localStorage.getItem('pp_color') || '#FC944D';
+            mascotEl.querySelectorAll('.player-color').forEach(colorPath => {
+                colorPath.style.fill = myColor;
+            });
+        }
+        if (stepEl) stepEl.textContent = initialStep;
+        if (elapsedEl) elapsedEl.textContent = '경과: 0초 (보통 10~20초 소요)';
+        if (cancelBtn) cancelBtn.style.display = amIHost ? 'inline-block' : 'none';
+        if (manualBtn) manualBtn.style.display = 'none';
+        if (retryBtn) retryBtn.style.display = 'none';
+
+        renderAILoaderBar(0);
+
+        let lastFrameTs = performance.now();
+        const tick = (now) => {
+            const dt = Math.min(0.05, Math.max(0, (now - lastFrameTs) / 1000));
+            lastFrameTs = now;
+            const diff = aiTargetPercent - aiDisplayPercent;
+            if (diff > 0) {
+                const step = Math.min(diff, Math.max(14 * dt, diff * 4.5 * dt));
+                aiDisplayPercent += step;
+            }
+            renderAILoaderBar(aiDisplayPercent);
+            if (aiDisplayPercent < 100) {
+                aiLoaderRaf = requestAnimationFrame(tick);
+            } else {
+                aiLoaderRaf = null;
+            }
+        };
+        aiLoaderRaf = requestAnimationFrame(tick);
+
+        aiElapsedTimer = setInterval(() => {
+            const sec = Math.floor((Date.now() - aiLoaderStartTs) / 1000);
+            if (!elapsedEl) return;
+            if (sec >= 20) {
+                elapsedEl.textContent = `경과: ${sec}초 (범위가 넓어 조금 더 걸리고 있어요)`;
+            } else {
+                elapsedEl.textContent = `경과: ${sec}초 (보통 10~20초 소요)`;
+            }
+        }, 1000);
+    }
+
+    function updateAILoaderStage(stepText, percent) {
+        const stepEl = document.getElementById('ai-progress-step');
+        if (stepEl && stepText) stepEl.textContent = stepText;
+        if (typeof percent === 'number' && percent > aiTargetPercent) {
+            aiTargetPercent = Math.min(96, percent);
+        }
+    }
+
+    function completeAILoader(stepText = '준비 완료! 빙고판으로 이동합니다.') {
+        const stepEl = document.getElementById('ai-progress-step');
+        const titleEl = document.getElementById('ai-loading-title');
+        const mascotEl = document.getElementById('ai-runner-mascot');
+        if (stepEl) stepEl.textContent = stepText;
+        if (titleEl) titleEl.textContent = '단어 준비 완료';
+        if (mascotEl) mascotEl.classList.remove('is-running');
+        if (aiLoaderRaf) {
+            cancelAnimationFrame(aiLoaderRaf);
+            aiLoaderRaf = null;
+        }
+        aiTargetPercent = 100;
+        aiDisplayPercent = 100;
+        renderAILoaderBar(100);
+        if (aiElapsedTimer) {
+            clearInterval(aiElapsedTimer);
+            aiElapsedTimer = null;
+        }
+    }
+
+    function showAIFallbackView({ title, message, fallbackThemes, allowRetry, isInvalid, onSelectTheme, onManualFill, onRetry }) {
+        stopAILoaderTimers();
+        const modal = document.getElementById('ai-loading-modal');
+        const titleEl = document.getElementById('ai-loading-title');
+        const pctEl = document.getElementById('ai-progress-percent');
+        const runnerView = document.getElementById('ai-runner-view');
+        const fallbackView = document.getElementById('ai-fallback-view');
+        const mascotEl = document.getElementById('ai-runner-mascot');
+        const msgEl = document.getElementById('ai-fallback-msg');
+        const gridEl = document.getElementById('ai-fallback-grid');
+        const manualBtn = document.getElementById('ai-manual-fill-btn');
+        const retryBtn = document.getElementById('ai-retry-btn');
+        const cancelBtn = document.getElementById('ai-loading-cancel-btn');
+
+        if (modal) modal.style.display = 'flex';
+        if (titleEl) titleEl.textContent = title || (isInvalid ? '주제를 다시 확인해 주세요' : '단어 생성이 잠시 막혔어요');
+        if (pctEl) pctEl.style.display = 'none';
+        if (runnerView) runnerView.classList.add('hidden');
+        if (fallbackView) fallbackView.classList.add('visible');
+        if (mascotEl) mascotEl.classList.remove('is-running');
+        if (msgEl) msgEl.textContent = message || '단어를 가져오지 못했습니다.';
+        if (cancelBtn) cancelBtn.style.display = 'inline-block';
+
+        if (gridEl) {
+            gridEl.innerHTML = '';
+            const items = (fallbackThemes || []).slice(0, 6);
+            gridEl.style.display = items.length > 0 ? 'grid' : 'none';
+            items.forEach((t) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ai-theme-pick-btn';
+                btn.textContent = t.title;
+                btn.onclick = () => { if (onSelectTheme) onSelectTheme(t); };
+                gridEl.appendChild(btn);
+            });
+        }
+
+        if (manualBtn) {
+            manualBtn.style.display = 'inline-block';
+            manualBtn.onclick = () => { if (onManualFill) onManualFill(); };
+        }
+        if (retryBtn) {
+            retryBtn.style.display = allowRetry ? 'inline-block' : 'none';
+            retryBtn.onclick = () => { if (onRetry) onRetry(); };
+        }
+    }
 
     function resetAILoader() {
-        if (aiFakeProgressInterval) {
-            clearInterval(aiFakeProgressInterval);
-            aiFakeProgressInterval = null;
-        }
+        stopAILoaderTimers();
         aiFakePercent = 0;
+        aiTargetPercent = 0;
+        renderAILoaderBar(0);
         const progressContainer = document.getElementById('ai-loading-modal');
-        const progressBar = document.getElementById('ai-progress-bar');
+        const pctEl = document.getElementById('ai-progress-percent');
+        const runnerView = document.getElementById('ai-runner-view');
+        const fallbackView = document.getElementById('ai-fallback-view');
         if (progressContainer) progressContainer.style.display = 'none';
-        if (progressBar) progressBar.style.width = '0%';
+        if (pctEl) pctEl.style.display = '';
+        if (runnerView) runnerView.classList.remove('hidden');
+        if (fallbackView) fallbackView.classList.remove('visible');
     }
 
     function updateTurnTimerUI() {
         const elapsed = (Date.now() - turnStartTime) / 1000;
         const remaining = Math.max(0, turnDuration - elapsed);
         const percentage = (remaining / turnDuration) * 100;
-        turnTimerProgress.style.width = percentage + '%';
+        const isTimeWarning = percentage <= 40;
+        
+        // 신형 분필 게이지 바 및 대형 시간초 업데이트
+        if (timerChalkStick) {
+            timerChalkStick.style.width = percentage + '%';
+            timerChalkStick.style.background = isTimeWarning ? 'var(--chalk-red, #FF7675)' : 'var(--chalk-yellow, #FFE885)';
+        }
+        if (timerSecDisplay) {
+            timerSecDisplay.textContent = Math.ceil(remaining) + '초';
+            timerSecDisplay.classList.toggle('urgent', isTimeWarning);
+        }
 
-        // RGB 실시간 보간으로 색상 부드럽게 전환
-        turnTimerProgress.style.background = getTimerGradient(percentage);
+        // 40% 이하 도달 시 배너 및 텍스트 긴급(urgent) 클래스 토글 (0초에서도 턴 전환 전까지 유지)
+        if (turnActionText) {
+            turnActionText.classList.toggle('urgent', isTimeWarning);
+        }
+        if (mainTurnBanner) {
+            mainTurnBanner.classList.toggle('urgent', isTimeWarning);
+        }
 
-        // 소수점 1자리 실시간 표시
+        if (turnTimerProgress) {
+            turnTimerProgress.style.width = percentage + '%';
+        }
+
         const secondsSpan = document.getElementById('turn-timer-seconds');
         if (secondsSpan) {
             secondsSpan.textContent = remaining.toFixed(1) + '초';
         }
 
         if (remaining <= 0) {
+            if (timerSecDisplay) timerSecDisplay.textContent = '0초';
+            if (mainTurnBanner) mainTurnBanner.classList.add('time-out');
             if (secondsSpan) secondsSpan.textContent = '0.0초';
             if (turnTimerInterval) clearInterval(turnTimerInterval);
         }
@@ -1468,29 +1875,35 @@
         amIHost = isHostStatus;
         resetAILoader(); // 대기방 복원/이탈 시 로더 완전 정리
 
-        // 게스트 나가기 버튼 숨김 처리
-        const returnBtn = document.getElementById('integrated-return-btn');
-        if (returnBtn) {
-            returnBtn.style.display = amIHost ? 'inline-block' : 'none';
-        }
-
         const myCard = document.getElementById(`user-${socket.id}`);
         if (myCard && amIHost) myCard.classList.add('is-host');
 
         // [이슈 28 해결] 구식 대기방 영역은 언제나 완전 은폐 처리합니다.
-        setupArea.style.display = 'none';
-        waitingArea.style.display = 'none';
-        playerUI.style.display = 'none';
-        readyStatusDisplay.style.display = 'none';
+        if (setupArea) setupArea.style.display = 'none';
+        if (waitingArea) waitingArea.style.display = 'none';
+        if (playerUI) playerUI.style.display = 'none';
+        if (readyStatusDisplay) readyStatusDisplay.style.display = 'none';
 
         if (isGameStarted) {
             if (isMyReady) {
-                playerUI.style.display = 'block';
+                playerUI.style.display = 'grid';
             }
         } else {
             const isInInputMode = (inputControls && inputControls.style.display === 'block');
+            if (isInInputMode) {
+                playerUI.style.display = 'grid';
+                if (manualStartArea) {
+                    manualStartArea.style.display = amIHost ? 'block' : 'none';
+                }
+            }
             // 단어 입력 단계가 아닐 때만 글로벌 대기방으로 뒷배경을 안전하게 전환합니다.
             if (!isInInputMode && window.gameType === 'bingo') {
+                document.body.classList.remove('game-mode-bingo', 'stage-selection');
+                document.body.classList.add('in-lobby', 'stage-waiting', 'lobby-theme-bingo');
+                const bContainerReset = document.getElementById('bingo-container');
+                if (bContainerReset) {
+                    bContainerReset.classList.remove('stage-setup-phase', 'stage-ingame-phase');
+                }
                 if (typeof showContainer === 'function') {
                     showContainer('lobby-container');
                     const stageSelection = document.getElementById('selection-stage');
@@ -1520,18 +1933,42 @@
     };
 
     socket.on('setup theme input', (data) => {
+        window.gameType = 'bingo'; // 빙고 게임 타입 명시적 설정
         if (typeof showContainer === 'function') showContainer('bingo-container');
+        document.body.classList.add('game-mode-bingo');
+        document.body.classList.remove('in-lobby', 'stage-waiting', 'stage-selection');
+        const bContainer = document.getElementById('bingo-container');
+        if (bContainer) {
+            bContainer.classList.add('stage-setup-phase');
+            bContainer.classList.remove('stage-ingame-phase');
+        }
         // [작업 2] 이전 게임 잔류 변수 및 데이터 완벽 초기화
         currentTurnId = "";
         currentTurnPlayerName = "";
         pendingTurnUpdate = null;
         popupActive = false;
+        setNightStudyEffect(false);
+        if (bingoBoard) bingoBoard.classList.remove('event-locked');
+        if (bingoBoard) bingoBoard.querySelectorAll('.chalk-strike-line').forEach(el => el.remove());
         calledNumbers = [];
+        lockedWords = {};
         currentProgressMap = {};
         myUsedEventCount = 0;
+        mySkipCount = 0;
+        updateBoardAbsentState();
         isMyTurn = false;
+        const leftoverBhModal = document.getElementById('blackhole-modal');
+        if (leftoverBhModal) leftoverBhModal.remove();
+        if (blackholeCountdownInterval) {
+            clearInterval(blackholeCountdownInterval);
+            blackholeCountdownInterval = null;
+        }
 
         // [리롤 & 셔플 연동] 전체 단어 목록 저장 및 횟수 리셋
+        currentDraftTopic = data.topic || '자유 주제';
+        if (!data.isReconnect) {
+            clearStage1Draft();
+        }
         currentThemeWords = data.presetWords || [];
         rerollCount = 0;
         maxRerollLimit = Math.max(0, currentThemeWords.length - 25);
@@ -1541,7 +1978,7 @@
         }
         updateRerollUI();
 
-        // AI 로더 강제 정리 및 초기화
+        // AI 로더 강제 정리 (1단계 단어 채우기에서는 BGM 재생 안 함)
         resetAILoader();
         stopBingoBgm();
 
@@ -1550,6 +1987,10 @@
             clearInterval(turnTimerInterval);
             turnTimerInterval = null;
         }
+
+        // 신형 2단계 UI 컴포넌트 강제 숨김 처리
+        if (mainTurnBanner) mainTurnBanner.style.display = 'none';
+        if (recentWordPanel) recentWordPanel.style.display = 'none';
 
         // UI 컴포넌트 강제 리셋 및 숨김 처리
         if (turnDisplay) {
@@ -1568,6 +2009,7 @@
         }
         if (calledNumbersDisplay) {
             calledNumbersDisplay.textContent = '';
+            calledNumbersDisplay.style.display = 'none';
         }
         updateTurnTrack([]);
 
@@ -1582,10 +2024,21 @@
 
         setupArea.style.display = 'none';
         waitingArea.style.display = 'none';
-        readyStatusDisplay.style.display = 'block';
-        playerUI.style.display = 'block';
-        themeTitle.style.display = 'block';
-        themeTitle.textContent = `주제: ${data.topic} (목표: ${targetLines}줄)`;
+        playerUI.style.display = 'grid';
+        themeTitle.style.display = 'inline-flex';
+        themeTitle.textContent = data.topic || '자유 주제';
+        
+        const topStatusBar = document.getElementById('bingo-top-status-bar');
+        if (topStatusBar) topStatusBar.style.display = 'flex';
+
+        const guideStrip = document.getElementById('stage1-guide-strip');
+        if (guideStrip) guideStrip.style.display = 'flex';
+
+        const rosterLegend = document.getElementById('bingo-roster-legend');
+        const rosterLegendRight = document.getElementById('bingo-roster-legend-right');
+        if (rosterLegendRight) rosterLegendRight.textContent = '준비 상태';
+        if (rosterLegend) rosterLegend.style.display = 'flex';
+
         bingoBoard.innerHTML = '';
         bingoBoard.classList.remove('inactive-board');
         bingoBoard.classList.remove('active-board');
@@ -1593,41 +2046,42 @@
         bingoActionArea.style.display = 'none';
         isMyReady = false;
         readyButton.disabled = false;
-        if (shuffleBtn) {
-            shuffleBtn.disabled = false;
-        }
-        readyButton.textContent = "준비 완료";
-        readyButton.style.display = 'inline-block';
-        readyButton.style.position = 'relative';
-        readyButton.style.zIndex = '9999';
-        readyButton.style.background = 'linear-gradient(135deg, #6366f1, #a855f7)';
-        readyButton.style.color = '#fff';
-        readyButton.style.border = 'none';
-        readyButton.style.boxShadow = '0 0 15px rgba(99, 102, 241, 0.4)';
+        updateRerollUI();
+        readyButton.innerHTML = '<span id="ready-btn-text">준비 완료</span>';
+        readyButton.classList.remove('is-ready');
+        readyButton.style.display = 'inline-flex';
 
-        if (saveThemeBtn) {
-            saveThemeBtn.style.display = 'inline-block';
-            saveThemeBtn.style.background = 'rgba(255, 255, 255, 0.1)';
-            saveThemeBtn.style.backdropFilter = 'blur(10px)';
-            saveThemeBtn.style.border = '1px solid rgba(255, 255, 255, 0.2)';
-            saveThemeBtn.style.color = '#fff';
-        }
-        if (loadThemeBtn) {
-            loadThemeBtn.style.display = 'inline-block';
-            loadThemeBtn.style.background = 'rgba(255, 255, 255, 0.1)';
-            loadThemeBtn.style.backdropFilter = 'blur(10px)';
-            loadThemeBtn.style.border = '1px solid rgba(255, 255, 255, 0.2)';
-            loadThemeBtn.style.color = '#fff';
+        inputControls.style.display = 'flex';
+
+        if (hostManualStartBtn) {
+            hostManualStartBtn.style.display = amIHost ? 'inline-flex' : 'none';
+            hostManualStartBtn.disabled = true;
+            hostManualStartBtn.classList.remove('all-ready');
+            hostManualStartBtn.innerHTML = '<span id="host-btn-text">게임 시작 (준비 대기 중)</span>';
         }
 
-        inputControls.style.display = 'block';
-        inputControls.style.position = 'relative';
-        inputControls.style.zIndex = '9999';
-
-        let preset = data.presetWords || [];
-        if (preset.length >= 25) {
-            preset = preset.sort(() => Math.random() - 0.5);
+        let initialWords = [];
+        if (data.isReconnect && Array.isArray(data.savedBoard) && data.savedBoard.length === 25) {
+            initialWords = data.savedBoard;
+        } else if (data.isReconnect) {
+            const draft = loadStage1Draft(currentDraftTopic);
+            if (draft) {
+                initialWords = draft.words;
+                if (typeof draft.rerollCount === 'number') {
+                    rerollCount = Math.min(maxRerollLimit, Math.max(0, draft.rerollCount));
+                }
+            }
         }
+        if (initialWords.length !== 25) {
+            let preset = data.presetWords || [];
+            if (preset.length >= 25) {
+                preset = [...preset].sort(() => Math.random() - 0.5);
+            }
+            initialWords = preset;
+        }
+
+        const filledCellsCount = document.getElementById('filled-cells-count');
+        if (filledCellsCount) filledCellsCount.textContent = (initialWords.length >= 25) ? '25' : '0';
 
         for (let i = 0; i < 25; i++) {
             const inputCell = document.createElement('input');
@@ -1639,28 +2093,29 @@
                     if (window.showToast) window.showToast("15글자까지만 입력 가능합니다.", "warning");
                     this.value = this.value.slice(0, 15);
                 }
+                this.style.fontSize = this.value ? getCellFontSize(this.value) : '';
+                updateFilledCellsCount();
             });
             inputCell.addEventListener('click', function () {
-                if (!isRerollMode) return;
-                
+                if (!isRerollMode) {
+                    this.select();
+                    return;
+                }
+
                 const currentInputs = document.querySelectorAll('.board-input');
                 const usedWords = [];
                 currentInputs.forEach(inp => {
                     const val = inp.value.trim();
                     if (val) usedWords.push(val);
                 });
-                
+
                 const unusedWords = currentThemeWords.filter(w => !usedWords.includes(w));
                 if (unusedWords.length > 0 && rerollCount < maxRerollLimit) {
                     const randomWord = unusedWords[Math.floor(Math.random() * unusedWords.length)];
-                    const oldWord = this.value;
                     this.value = randomWord;
+                    this.style.fontSize = getCellFontSize(randomWord);
                     rerollCount++;
-                    
-                    if (window.showToast) {
-                        window.showToast(`단어 '${oldWord || "빈칸"}'(이)가 '${randomWord}'(으)로 교체되었습니다!`, "success");
-                    }
-                    
+
                     const nextUnused = currentThemeWords.filter(w => !usedWords.includes(w) && w !== randomWord);
                     if (rerollCount >= maxRerollLimit || nextUnused.length === 0) {
                         isRerollMode = false;
@@ -1668,40 +2123,74 @@
                         currentInputs.forEach(inp => inp.classList.remove('rerollable'));
                         if (window.showToast) window.showToast("리롤 한도를 모두 소모했습니다.", "info");
                     }
-                    
+
                     updateRerollUI();
+                    saveStage1Draft();
                 } else {
                     if (window.showToast) window.showToast("교체 가능한 단어가 더 이상 없거나 한도를 초과했습니다.", "warning");
                 }
             });
-            if (preset[i]) inputCell.value = preset[i];
+            if (initialWords[i]) {
+                inputCell.value = initialWords[i];
+                inputCell.style.fontSize = getCellFontSize(initialWords[i]);
+            }
             bingoBoard.appendChild(inputCell);
         }
-        showBigEvent('📋', '빙고판 채우기', `주제: ${data.topic || '자유 주제'}\n25칸을 채워주세요! (목표: ${targetLines}줄)`, 'info');
+        if (data.isReconnect && data.isReady) {
+            isMyReady = true;
+            isRerollMode = false;
+            readyButton.innerHTML = '<span id="ready-btn-text">준비 해제</span>';
+            readyButton.classList.add('is-ready');
+            document.querySelectorAll('.board-input').forEach(inp => { inp.disabled = true; });
+        }
+        updateRerollUI();
+        updateFilledCellsCount();
+        if (window.roomPlayers && typeof window.renderBingoUsers === 'function') {
+            window.renderBingoUsers(window.roomPlayers, amIHost);
+        }
+        if (!data.isReconnect) {
+            playStage1ChalkIntro(data.topic || '자유 주제', targetLines);
+        }
     });
 
     socket.on('start theme game', (data) => {
+        clearStage1Draft();
+        window.gameType = 'bingo'; // 빙고 게임 타입 명시적 설정
         if (data && Array.isArray(data.turnOrder)) {
             serverTurnOrder = data.turnOrder;
         }
         if (typeof showContainer === 'function') {
             showContainer('bingo-container');
         }
+        const bContainer = document.getElementById('bingo-container');
+        if (bContainer) {
+            bContainer.classList.remove('stage-setup-phase');
+            bContainer.classList.add('stage-ingame-phase');
+        }
         setupArea.style.display = 'none';
         waitingArea.style.display = 'none';
-        playerUI.style.display = 'block';
-        turnDisplay.style.display = 'block';
+        const topStatusBar = document.getElementById('bingo-top-status-bar');
+        if (topStatusBar) topStatusBar.style.display = 'none';
+        const guideStrip = document.getElementById('stage1-guide-strip');
+        if (guideStrip) guideStrip.style.display = 'none';
+        playerUI.style.display = 'grid';
+        if (mainTurnBanner) mainTurnBanner.style.display = 'flex';
+        if (recentWordPanel) recentWordPanel.style.display = 'flex';
+        if (turnDisplay) turnDisplay.style.display = 'none';
+        if (calledNumbersDisplay) calledNumbersDisplay.style.display = 'none';
         const gameTitleEl = document.getElementById('game-title');
         if (gameTitleEl) gameTitleEl.textContent = "빙고 게임";
         resetAILoader(); // 인게임 진입 시 AI 로더 잔상 및 타이머 클리어
-        readyButton.style.display = 'none';
-        if (saveThemeBtn) saveThemeBtn.style.display = 'none';
-        if (loadThemeBtn) loadThemeBtn.style.display = 'none';
-        inputControls.style.display = 'none';
-        readyStatusDisplay.style.display = 'none';
-        manualStartArea.style.display = 'none';
+        if (readyButton) readyButton.style.display = 'none';
+        if (inputControls) inputControls.style.display = 'none';
+        if (readyStatusDisplay) readyStatusDisplay.style.display = 'none';
+        if (manualStartArea) manualStartArea.style.display = 'none';
+        if (hostManualStartBtn) hostManualStartBtn.style.display = 'none';
         targetLines = data.winLines;
         calledNumbers = [];
+        if (!data.isReconnect) {
+            lockedWords = {};
+        }
         myUsedEventCount = 0;
         isGameStarted = true;
         isMyReady = true;
@@ -1712,40 +2201,140 @@
 
         updateBoardVisuals();
 
-        // BGM 재생
-        startBingoBgm();
-
         if (data.isReconnect) {
-            // 재접속 복구 시 카운트다운 연출을 건너뛰고 참여자 목록 및 턴 상태 즉시 반영
+            // 재접속 복구 시 카운트다운 연출을 건너뛰고 BGM·참여자 목록 및 턴 상태 즉시 반영
+            startBingoBgm();
             popupActive = false;
-            if (window.renderBingoUsers && window.roomPlayers && window.roomPlayers.length > 0) {
-                window.renderBingoUsers(window.roomPlayers, amIHost);
+            const targetUsers = (window.roomPlayers && window.roomPlayers.length > 0) ? window.roomPlayers : currentUsers;
+            if (window.renderBingoUsers && targetUsers && targetUsers.length > 0) {
+                window.renderBingoUsers(targetUsers, amIHost);
             }
             if (pendingTurnUpdate) {
                 processTurnUpdate(pendingTurnUpdate);
                 pendingTurnUpdate = null;
             }
         } else {
-            // 최초 게임 시작 시 3초 카운트다운 연출 실행
-            if (window.playStartCountdown) {
-                window.playStartCountdown();
-            } else {
-                showBigEvent('🚀', '게임 시작!', `목표: ${targetLines}줄 빙고!`, 'good');
+            // 종소리 재생 중에는 배경음을 묵음 유지 (종소리 종료 시 startBingoBgm 시작)
+            stopBingoBgm();
+
+            // 최초 게임 시작 시 즉시 출석부 렌더링 동기화
+            const targetUsers = (window.roomPlayers && window.roomPlayers.length > 0) ? window.roomPlayers : currentUsers;
+            if (window.renderBingoUsers && targetUsers && targetUsers.length > 0) {
+                window.renderBingoUsers(targetUsers, amIHost);
             }
 
-            popupActive = true;
-            setTimeout(() => {
-                popupActive = false;
-                // 팝업 종료 후 0.5초 뒤에 타이머 및 턴 표시 시작
-                setTimeout(() => {
-                    if (pendingTurnUpdate) {
-                        processTurnUpdate(pendingTurnUpdate);
-                        pendingTurnUpdate = null;
-                    }
-                }, 500);
-            }, 3000);
+            // 수업 시작 종소리 + 마스코트 등교 달리기 연출
+            playBellCountdown(targetUsers);
         }
     });
+
+    function playBellCountdown(usersList = []) {
+        const bellOverlay = document.getElementById('bingo-bell-overlay');
+        if (!bellOverlay) {
+            popupActive = false;
+            startBingoBgm();
+            triggerInitialTurn();
+            return;
+        }
+
+        const trackEl = document.getElementById('bingo-bell-run-track');
+        if (trackEl) {
+            trackEl.innerHTML = '';
+            const runners = (Array.isArray(usersList) && usersList.length > 0)
+                ? usersList
+                : [{ id: 'me', name: '나', color: '#22C55E', costume: [] }];
+            const count = runners.length;
+
+            // 지각생 비율 30~70% 랜덤 (최소 1명)
+            const minLate = Math.max(1, Math.floor(count * 0.3));
+            const maxLate = Math.max(minLate, Math.ceil(count * 0.7));
+            const lateCount = minLate + Math.floor(Math.random() * (maxLate - minLate + 1));
+
+            const indices = Array.from({ length: count }, (_, idx) => idx);
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            const lateSet = new Set(indices.slice(0, lateCount));
+
+            let normalOrder = 0;
+            let lateOrder = 0;
+            runners.forEach((u, idx) => {
+                const isLate = lateSet.has(idx);
+                const el = document.createElement('div');
+                el.className = 'bell-runner' + (isLate ? ' late' : '');
+
+                const delay = isLate
+                    ? 1.75 + (lateOrder++) * (count <= 4 ? 0.32 : 0.22)
+                    : (normalOrder++) * (count <= 4 ? 0.25 : 0.16);
+                // 마스코트마다 이동속도를 약간씩 다르게 부여 (종소리 끝 ~4.4초에 맞춰 도착)
+                const dur = isLate
+                    ? (1.45 + Math.random() * 0.35)
+                    : (2.00 + Math.random() * 0.55);
+                const laneBottom = (idx % 2 === 0) ? 14 : 24;
+
+                el.style.bottom = `${laneBottom}%`;
+                el.style.setProperty('--run-delay', `${delay.toFixed(2)}s`);
+                el.style.setProperty('--run-dur', `${dur.toFixed(2)}s`);
+
+                const mascotSvg = window.buildMascotSvg
+                    ? window.buildMascotSvg(u.color || '#3B82F6', u.costume || [], isLate ? 'knockback' : 'normal')
+                    : '';
+                const safeName = window.escapeHtml ? window.escapeHtml(u.name || '플레이어') : (u.name || '플레이어');
+                el.innerHTML = `
+                    <div class="bell-runner-body">${mascotSvg}</div>
+                    <div class="bell-runner-name">${safeName}</div>
+                `;
+                trackEl.appendChild(el);
+                void el.offsetWidth;
+                el.classList.add('run');
+            });
+        }
+
+        bellOverlay.style.display = 'flex';
+        bellOverlay.style.opacity = '1';
+        bellOverlay.classList.remove('animating');
+        void bellOverlay.offsetWidth;
+        bellOverlay.classList.add('animating');
+
+        if (window.soundManager && typeof window.soundManager.playBingoSchoolBell === 'function') {
+            window.soundManager.playBingoSchoolBell();
+        } else if (window.soundManager && typeof window.soundManager.play === 'function') {
+            window.soundManager.play('gameStart');
+        }
+
+        popupActive = true;
+        setTimeout(() => {
+            bellOverlay.style.transition = 'opacity 0.3s ease';
+            bellOverlay.style.opacity = '0';
+            setTimeout(() => {
+                bellOverlay.style.display = 'none';
+                bellOverlay.style.opacity = '1';
+                bellOverlay.classList.remove('animating');
+                if (trackEl) trackEl.innerHTML = '';
+                popupActive = false;
+                startBingoBgm(1200);
+                triggerInitialTurn();
+            }, 300);
+        }, 4350);
+    }
+
+    function triggerInitialTurn() {
+        if (pendingTurnUpdate) {
+            processTurnUpdate(pendingTurnUpdate);
+            pendingTurnUpdate = null;
+        } else if (serverTurnOrder && serverTurnOrder.length > 0) {
+            const firstTurnId = serverTurnOrder[0];
+            const targetUsers = (window.roomPlayers && window.roomPlayers.length > 0) ? window.roomPlayers : currentUsers;
+            const firstUser = (targetUsers || []).find(u => u.id === firstTurnId);
+            processTurnUpdate({
+                currentTurnId: firstTurnId,
+                currentTurnName: firstUser ? firstUser.name : '플레이어',
+                turnTimeLimit: (lastBingoSettings && lastBingoSettings.turnTimeLimit !== undefined) ? lastBingoSettings.turnTimeLimit : 15,
+                turnOrder: serverTurnOrder
+            });
+        }
+    }
 
     socket.on('restore called words', (data) => {
         if (data.calledNumbers && Array.isArray(data.calledNumbers)) {
@@ -1757,27 +2346,336 @@
         updateBoardVisuals();
     });
 
+    let stage1IntroTimer = null;
+    let stage1RevealTimer = null;
+    function playStage1ChalkIntro(topicText, goalLines) {
+        const overlay = document.getElementById('stage1-chalk-intro');
+        const eraser = document.getElementById('stage1-intro-eraser');
+        const topicEl = document.getElementById('stage1-chalk-topic');
+        const goalEl = document.getElementById('stage1-chalk-goal');
+        const playerUi = document.querySelector('#bingo-container .player-ui');
+        if (!overlay || !eraser) return;
+
+        if (stage1IntroTimer) {
+            clearTimeout(stage1IntroTimer);
+            stage1IntroTimer = null;
+        }
+        if (stage1RevealTimer) {
+            clearTimeout(stage1RevealTimer);
+            stage1RevealTimer = null;
+        }
+
+        if (topicEl) topicEl.textContent = topicText || '자유 주제';
+        if (goalEl) goalEl.textContent = `목표: ${goalLines || 3}줄 완성`;
+
+        if (playerUi) {
+            playerUi.classList.remove('stage1-intro-fading');
+            playerUi.classList.add('stage1-intro-active');
+        }
+        if (bingoBoard) {
+            bingoBoard.classList.remove('stage1-intro-reveal');
+            bingoBoard.classList.add('stage1-intro-hidden');
+        }
+
+        overlay.classList.remove('playing');
+        eraser.classList.remove('playing');
+        overlay.style.display = 'flex';
+        eraser.style.display = 'block';
+        void overlay.offsetWidth;
+
+        overlay.classList.add('playing');
+        eraser.classList.add('playing');
+
+        stage1RevealTimer = setTimeout(() => {
+            if (bingoBoard) {
+                bingoBoard.classList.remove('stage1-intro-hidden');
+                bingoBoard.classList.add('stage1-intro-reveal');
+            }
+            setTimeout(() => {
+                if (playerUi) {
+                    playerUi.classList.remove('stage1-intro-active');
+                    playerUi.classList.add('stage1-intro-fading');
+                }
+            }, 550);
+        }, 2650);
+
+        stage1IntroTimer = setTimeout(() => {
+            overlay.style.display = 'none';
+            eraser.style.display = 'none';
+            overlay.classList.remove('playing');
+            eraser.classList.remove('playing');
+            if (playerUi) {
+                playerUi.classList.remove('stage1-intro-active', 'stage1-intro-fading');
+            }
+            if (bingoBoard) {
+                bingoBoard.classList.remove('stage1-intro-hidden', 'stage1-intro-reveal');
+            }
+        }, 3950);
+    }
+
+    let chalkEraserRevealTimer = null;
+    let chalkEraserFinishTimer = null;
+
+    function playChalkEraserAnimation(newWord, callerName, skipErase = false) {
+        const eraser = document.getElementById('eraser-tool');
+        const dust = document.getElementById('eraser-dust');
+        const textEl = document.getElementById('recent-chalk-text');
+        const callerEl = document.getElementById('recent-caller-name');
+        const panel = document.getElementById('recent-word-panel');
+
+        if (chalkEraserRevealTimer) {
+            clearTimeout(chalkEraserRevealTimer);
+            chalkEraserRevealTimer = null;
+        }
+        if (chalkEraserFinishTimer) {
+            clearTimeout(chalkEraserFinishTimer);
+            chalkEraserFinishTimer = null;
+        }
+
+        if (panel) panel.style.display = 'flex';
+        if (callerEl) callerEl.textContent = callerName || '플레이어';
+
+        if (!eraser || !textEl) {
+            if (textEl) textEl.textContent = newWord;
+            return;
+        }
+
+        // 지우개 애니메이션 클래스 초기화
+        eraser.classList.remove('wiping');
+        textEl.classList.remove('erasing', 'pop-in');
+        if (dust) dust.classList.remove('fading');
+        void eraser.offsetWidth; // 리플로우 강제
+
+        if (skipErase) {
+            textEl.textContent = newWord;
+            textEl.classList.add('pop-in');
+            return;
+        }
+
+        // 1. 칠판 지우개가 0.65초 동안 지나가며 이전 텍스트를 문질러 지우고 가루 흔적 남김
+        eraser.classList.add('wiping');
+        textEl.classList.add('erasing');
+        if (dust) dust.classList.add('fading');
+
+        // 2. 0.65초(650ms) 경과 즉시 새 단어가 선명하게 등장 (0초 지연 판독 분필 팝)
+        chalkEraserRevealTimer = setTimeout(() => {
+            chalkEraserRevealTimer = null;
+            textEl.classList.remove('erasing');
+            textEl.textContent = newWord;
+            textEl.classList.add('pop-in');
+        }, 650);
+
+        chalkEraserFinishTimer = setTimeout(() => {
+            chalkEraserFinishTimer = null;
+            eraser.classList.remove('wiping');
+            if (dust) dust.classList.remove('fading');
+        }, 800);
+    }
+
     socket.on('number called', (number) => {
         playSound();
         calledNumbers.push(number);
         updateBoardVisuals();
-        let msgText = `🔔 ${currentTurnPlayerName || '누군가'} 님이 단어 [ ${number} ] (을)를 선택! 🔔`;
-        calledNumbersDisplay.innerHTML = msgText;
+        const callerName = currentTurnPlayerName || '플레이어';
+        playChalkEraserAnimation(number, callerName, calledNumbers.length <= 1);
     });
 
-    socket.on('server called numbers', (newCalledList) => {
-        calledNumbers = newCalledList;
+    const EVENT_POPUP_MS = 1400;
+    let pendingShuffleBoard = null;
+    let lastUncheckedWords = [];
+
+    function triggerCellsFlash(wordList, className, durationMs = 2200) {
+        if (!Array.isArray(wordList) || wordList.length === 0) return;
+        const normalize = (str) => String(str).replace(/\s+/g, '').trim().toLowerCase();
+        const targetSet = new Set(wordList.map(normalize));
+        document.querySelectorAll('.board-cell').forEach(cell => {
+            if (targetSet.has(normalize(cell.dataset.word))) {
+                cell.classList.remove(className);
+                void cell.offsetWidth;
+                cell.classList.add(className);
+                setTimeout(() => cell.classList.remove(className), durationMs);
+            }
+        });
+    }
+
+    function playWarpShuffleAnimation() {
+        const cells = document.querySelectorAll('#bingo-board .board-cell');
+        cells.forEach((cell, idx) => {
+            cell.classList.remove('cell-warp-flip');
+            void cell.offsetWidth;
+            const row = Math.floor(idx / 5);
+            const col = idx % 5;
+            cell.style.animationDelay = `${(row + col) * 32}ms`;
+            cell.classList.add('cell-warp-flip');
+            setTimeout(() => {
+                cell.classList.remove('cell-warp-flip');
+                cell.style.animationDelay = '';
+            }, 950);
+        });
+    }
+
+    let chalkTypoTimer = null;
+    function showChalkTypo(title, sub, actorName = '') {
+        const el = document.getElementById('bingo-chalk-typo');
+        const actorEl = document.getElementById('bingo-chalk-typo-actor');
+        const titleEl = document.getElementById('bingo-chalk-typo-title');
+        const subEl = document.getElementById('bingo-chalk-typo-sub');
+        if (!el) return;
+        if (chalkTypoTimer) clearTimeout(chalkTypoTimer);
+        el.classList.remove('show');
+        el.style.display = 'block';
+        if (actorEl) {
+            if (actorName) {
+                actorEl.textContent = `${actorName} 사용`;
+                actorEl.style.display = 'inline-block';
+            } else {
+                actorEl.textContent = '';
+                actorEl.style.display = 'none';
+            }
+        }
+        if (titleEl) titleEl.textContent = title || '';
+        if (subEl) subEl.textContent = sub || '';
+        void el.offsetWidth;
+        el.classList.add('show');
+        chalkTypoTimer = setTimeout(() => {
+            el.classList.remove('show');
+            el.style.display = 'none';
+        }, 2100);
+    }
+
+    function playAbsentSheetAnimation(targetId, targetName, actorName = '') {
+        showChalkTypo('결석 처리', `${targetName || '대상'} 다음 턴 결석`, actorName);
+        const targetCard = targetId ? document.getElementById(`user-${targetId}`) : null;
+        if (targetCard) {
+            targetCard.classList.remove('absent-hit');
+            void targetCard.offsetWidth;
+            targetCard.classList.add('absent-hit');
+            setTimeout(() => targetCard.classList.remove('absent-hit'), 2200);
+        }
+    }
+
+    function shuffleBoardWithFlip(newBoard) {
+        if (!bingoBoard || !Array.isArray(newBoard)) return;
+        const prevRects = new Map();
+        bingoBoard.querySelectorAll('.board-cell').forEach(cell => {
+            if (cell.dataset.word) prevRects.set(cell.dataset.word, cell.getBoundingClientRect());
+        });
+
+        renderBoard(newBoard);
         updateBoardVisuals();
+
+        bingoBoard.querySelectorAll('.board-cell').forEach((cell, idx) => {
+            const prev = prevRects.get(cell.dataset.word);
+            if (!prev) return;
+            const next = cell.getBoundingClientRect();
+            const dx = prev.left - next.left;
+            const dy = prev.top - next.top;
+            const tilt = idx % 2 === 0 ? 7 : -7;
+            cell.style.transition = 'none';
+            cell.style.zIndex = '12';
+            cell.style.opacity = '0.78';
+            cell.style.transform = `translate(${dx}px, ${dy}px) scale(1.1) rotate(${tilt}deg)`;
+        });
+
+        void bingoBoard.offsetWidth;
+
+        bingoBoard.querySelectorAll('.board-cell').forEach((cell, idx) => {
+            cell.style.transition = 'transform 0.72s cubic-bezier(0.22, 1.22, 0.36, 1), opacity 0.5s ease';
+            cell.style.transitionDelay = `${(idx % 5) * 26}ms`;
+            cell.style.opacity = '1';
+            cell.style.transform = 'translate(0, 0) scale(1) rotate(0deg)';
+            setTimeout(() => {
+                cell.style.transition = '';
+                cell.style.transitionDelay = '';
+                cell.style.zIndex = '';
+            }, 850);
+        });
+    }
+
+    function playEraserWordSequence(targetWord) {
+        if (!bingoBoard || !targetWord) {
+            eraserAnimating = false;
+            updateBoardVisuals();
+            return;
+        }
+        const normalize = (str) => String(str || '').replace(/\s+/g, '').trim().toLowerCase();
+        const normTarget = normalize(targetWord);
+        const targetCell = Array.from(bingoBoard.querySelectorAll('.board-cell'))
+            .find(c => normalize(c.dataset.word) === normTarget);
+
+        // 1단계: 선택 완료 직후 지우개로 단어+체크선 소거 시작
+        setTimeout(() => {
+            if (targetCell) {
+                targetCell.classList.add('erasing-now');
+                const eraser = document.createElement('div');
+                eraser.className = 'cell-mini-eraser';
+                targetCell.appendChild(eraser);
+            }
+
+            // 2단계: 단어가 다 지워진 뒤(740ms 후) 깨진 빙고 완성선 좌→우 소거
+            setTimeout(() => {
+                if (targetCell) {
+                    targetCell.classList.remove('erasing-now');
+                    const mini = targetCell.querySelector('.cell-mini-eraser');
+                    if (mini) mini.remove();
+                }
+
+                const svg = bingoBoard.querySelector('.chalk-strike-svg-overlay');
+                const { lines } = getBingoLines(myBoard, calledNumbers);
+                const currentKeys = new Set(lines.map(l => l.join('-')));
+                let erasedLineCount = 0;
+
+                if (svg) {
+                    Array.from(svg.querySelectorAll('.chalk-strike-line')).forEach(el => {
+                        if (!currentKeys.has(el.dataset.lineKey)) {
+                            erasedLineCount++;
+                            const len = Number(el.style.strokeDasharray) || 500;
+                            el.style.transition = 'stroke-dashoffset 0.6s ease-in-out, opacity 0.2s ease 0.45s';
+                            el.style.strokeDashoffset = `-${len}`;
+                            el.style.opacity = '0';
+                            setTimeout(() => el.remove(), 640);
+                        }
+                    });
+                }
+
+                // 3단계: 빙고선 소거 후 최종 보드 상태 확정 (이후 ~1초 뒤 턴 전환)
+                setTimeout(() => {
+                    eraserAnimating = false;
+                    updateBoardVisuals();
+                }, erasedLineCount > 0 ? 640 : 100);
+            }, 740);
+        }, 850);
+    }
+
+    socket.on('server called numbers', (newCalledList) => {
+        const normalize = (str) => String(str).replace(/\s+/g, '').trim().toLowerCase();
+        const newSet = new Set((newCalledList || []).map(normalize));
+        const removedWords = calledNumbers.filter(w => !newSet.has(normalize(w)));
+
+        calledNumbers = newCalledList || [];
+        if (!eraserAnimating) {
+            updateBoardVisuals();
+        }
+
+        if (removedWords.length > 0 && !eraserAnimating) {
+            lastUncheckedWords = removedWords;
+            triggerCellsFlash(removedWords, 'cell-uncheck-flash', 2200);
+            setTimeout(() => {
+                triggerCellsFlash(removedWords, 'cell-uncheck-flash', 2200);
+            }, EVENT_POPUP_MS + 40);
+            calledNumbersDisplay.textContent = `취소된 단어: ${removedWords.join(', ')}`;
+        }
     });
 
     socket.on('locked words updated', (newLockedWords) => {
-        lockedWords = newLockedWords || {};
-        updateBoardVisuals();
+        const nextLocked = newLockedWords || {};
+        lockedWords = nextLocked;
+        if (!eraserAnimating) {
+            updateBoardVisuals();
+        }
     });
 
-    socket.on('time warp next', () => {
-        if (window.showToast) window.showToast('⏳ 시간 왜곡! 단어를 하나 더 선택하세요.', 'success');
-    });
+    socket.on('time warp next', () => {});
 
     socket.on('action failed', (msg) => {
         if (window.showToast) window.showToast(msg, "error");
@@ -1785,176 +2683,425 @@
     });
 
     socket.on('event happened', (data) => {
-        playEvent();
-        showBigEvent(data.icon, data.title, data.msg, data.type);
+        // 결석 처리 / 칠판 지우개는 1단계 발동 시점(absence checking / eraser picking)에 사운드 재생 완료
+        if (data.type !== 'bomb' && data.type !== 'eraser') {
+            playEvent();
+        }
 
-        // [1번 버그 수정] 이벤트 팝업 동안 타이머 정지 + turn update 큐잉
         if (turnTimerInterval) clearInterval(turnTimerInterval);
         turnTimerBar.style.display = 'none';
         popupActive = true;
+        if (bingoBoard) bingoBoard.classList.add('event-locked');
+
+        const container = document.getElementById('bingo-container');
+        const extraBadge = document.getElementById('bingo-extra-turn-badge');
+
+        if (data.type === 'eraser') {
+            eraserAnimating = true;
+            if (data.targetWord && data.actorId) {
+                eraserActors[data.targetWord] = data.actorId;
+            }
+            showChalkTypo(data.title || '칠판 지우개', data.msg || '단어 1개 2바퀴 잠금', data.actorName || '');
+            if (turnActionText) turnActionText.textContent = '칠판 지우개 적용 중...';
+            playEraserWordSequence(data.targetWord);
+        } else if (data.type === 'bomb') {
+            playAbsentSheetAnimation(data.targetId, data.targetName, data.actorName || '');
+        } else if (data.type === 'time-warp') {
+            showChalkTypo(data.title || '야간자율학습', data.msg || '추가 턴 +1', data.actorName || '');
+            setNightStudyEffect(true, data.actorId || currentTurnId, data.extraTurns);
+            if (turnActionText) turnActionText.textContent = '야간자율학습 적용 중...';
+            if (timerChalkStick) {
+                timerChalkStick.style.transition = 'width 0.7s cubic-bezier(0.22, 1.2, 0.36, 1)';
+                timerChalkStick.style.width = '100%';
+                timerChalkStick.style.background = '#50C9A0';
+            }
+        } else {
+            showChalkTypo(data.title || '찬스', data.msg || '', data.actorName || '');
+        }
+
+        const waitMsMap = {
+            'shuffle': 3800,
+            'time-warp': 2200,
+            'bomb': 3200,
+            'eraser': data.wasCalled ? 3400 : 2700
+        };
+        const waitMs = waitMsMap[data.type] || EVENT_POPUP_MS;
+
+        if (data.type === 'shuffle') {
+            // 타이포가 사라지며 시선이 보드/출석부로 옮겨가는 시점(1.85s)에 보드 플립 + 출석부 카드 뒤집힘 동기화
+            setTimeout(() => {
+                document.querySelectorAll('#user-grid .user-card').forEach(card => {
+                    if (data.actorId && card.id === `user-${data.actorId}`) return;
+                    card.classList.remove('shuffle-hit');
+                    void card.offsetWidth;
+                    card.classList.add('shuffle-hit');
+                    setTimeout(() => card.classList.remove('shuffle-hit'), 950);
+                });
+                if (pendingShuffleBoard) {
+                    shuffleBoardWithFlip(pendingShuffleBoard);
+                    pendingShuffleBoard = null;
+                }
+            }, 1850);
+        }
+
         setTimeout(() => {
             popupActive = false;
+            if (bingoBoard) bingoBoard.classList.remove('event-locked');
+            if (data.type === 'shuffle' && pendingShuffleBoard) {
+                shuffleBoardWithFlip(pendingShuffleBoard);
+                pendingShuffleBoard = null;
+            }
+            lastUncheckedWords = [];
+            if (pendingProgressMap) {
+                currentProgressMap = pendingProgressMap;
+                pendingProgressMap = null;
+            }
+            if (pendingUsersRender) {
+                const { users: pUsers, hostStatus: pHost } = pendingUsersRender;
+                pendingUsersRender = null;
+                window.renderBingoUsers(pUsers, pHost);
+            } else if (window.gameType === 'bingo' && currentProgressMap) {
+                window.renderBingoUsers(currentUsers, amIHost);
+            }
             if (pendingTurnUpdate) {
                 processTurnUpdate(pendingTurnUpdate);
                 pendingTurnUpdate = null;
             }
-        }, 3000);
-
-        if (data.type === 'shuffle') {
-            bingoBoard.classList.add('shake-effect');
-            setTimeout(() => bingoBoard.classList.remove('shake-effect'), 1000);
-        }
+        }, waitMs);
     });
 
-    // [블랙홀] 타깃 선택 팝업
+    socket.on('eraser picking', (data) => {
+        playEvent();
+        if (turnTimerInterval) {
+            clearInterval(turnTimerInterval);
+            turnTimerInterval = null;
+        }
+        popupActive = true;
+        const actorName = (data && data.actorName) || '';
+        showChalkTypo('칠판 지우개', '지울 단어 선택 중', actorName);
+    });
+
+    socket.on('select erase word', (data) => {
+        if (!data || !Array.isArray(data.words) || data.words.length === 0) return;
+        popupActive = false;
+        if (turnTimerInterval) {
+            clearInterval(turnTimerInterval);
+            turnTimerInterval = null;
+        }
+        if (eraserPickCountdownInterval) {
+            clearInterval(eraserPickCountdownInterval);
+            eraserPickCountdownInterval = null;
+        }
+
+        const normalize = (str) => String(str || '').replace(/\s+/g, '').trim().toLowerCase();
+        const targetSet = new Set(data.words.map(normalize));
+
+        isErasePickMode = true;
+        let pickLeft = 10;
+        if (turnActionText) turnActionText.textContent = `지울 단어를 선택하세요 (${pickLeft}초)`;
+        if (timerSecDisplay) timerSecDisplay.textContent = `${pickLeft}초`;
+        if (timerChalkStick) {
+            timerChalkStick.style.transition = 'width 0.3s linear';
+            timerChalkStick.style.width = '100%';
+            timerChalkStick.style.background = '#FFE885';
+        }
+        eraserPickCountdownInterval = setInterval(() => {
+            pickLeft--;
+            if (pickLeft <= 0) {
+                clearInterval(eraserPickCountdownInterval);
+                eraserPickCountdownInterval = null;
+                isErasePickMode = false;
+                document.querySelectorAll('.board-cell.erase-pickable').forEach(c => c.classList.remove('erase-pickable'));
+                return;
+            }
+            if (turnActionText) turnActionText.textContent = `지울 단어를 선택하세요 (${pickLeft}초)`;
+            if (timerSecDisplay) timerSecDisplay.textContent = `${pickLeft}초`;
+            if (timerChalkStick) timerChalkStick.style.width = `${(pickLeft / 10) * 100}%`;
+        }, 1000);
+
+        document.querySelectorAll('.board-cell').forEach(cell => {
+            if (targetSet.has(normalize(cell.dataset.word))) {
+                cell.classList.add('erase-pickable');
+            }
+        });
+    });
+
+    socket.on('absence checking', (data) => {
+        playEvent();
+        if (turnTimerInterval) {
+            clearInterval(turnTimerInterval);
+            turnTimerInterval = null;
+        }
+        popupActive = true;
+        const actorName = (data && data.actorName) || '';
+        showChalkTypo('결석 처리', '출석부 확인 중', actorName);
+    });
+
+    // [결석 처리] 학급 출석부 타깃 선택 팝업 (전원 열람, 발동자만 클릭 가능)
     let blackholeCountdownInterval = null;
 
     socket.on('select skip target', (data) => {
-        // 기존 팝업이 있으면 제거
+        if (turnTimerInterval) {
+            clearInterval(turnTimerInterval);
+            turnTimerInterval = null;
+        }
         const existing = document.getElementById('blackhole-modal');
         if (existing) existing.remove();
         if (blackholeCountdownInterval) clearInterval(blackholeCountdownInterval);
+
+        const isActor = !data.actorId || data.actorId === socket.id;
+        const subMsg = isActor
+            ? '다음 차례를 쉴 학생을 선택해 결석 도장을 찍으세요'
+            : `${data.actorName || '선생님'}님이 출석부에서 결석자를 지목하는 중...`;
 
         const modal = document.createElement('div');
         modal.id = 'blackhole-modal';
         modal.innerHTML = `
             <div class="blackhole-overlay">
-                <div class="blackhole-box">
-                    <div class="blackhole-icon">🕳️</div>
-                    <div class="blackhole-title">블랙홀 발동!</div>
-                    <div class="blackhole-subtitle">빨아들일 플레이어를 선택하세요</div>
-                    <div class="blackhole-timer-wrap">
-                        <div class="blackhole-timer-bar">
-                            <div class="blackhole-timer-progress" id="bh-timer-progress"></div>
+                <div class="attendance-book ${isActor ? '' : 'readonly'}">
+                    <div class="book-header">
+                        <div>
+                            <div class="book-title">학급 출석부</div>
+                            <div class="book-sub">${subMsg}</div>
                         </div>
-                        <span class="blackhole-timer-text" id="bh-timer-text">15초</span>
+                        <span class="blackhole-timer-text" id="bh-timer-text">10초</span>
                     </div>
-                    <div class="blackhole-candidates" id="bh-candidates"></div>
+                    <div class="blackhole-timer-bar">
+                        <div class="blackhole-timer-progress" id="bh-timer-progress"></div>
+                    </div>
+                    <table class="attendance-table">
+                        <thead>
+                            <tr>
+                                <th>번호</th>
+                                <th>이름</th>
+                                <th>출결 처리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bh-candidates"></tbody>
+                    </table>
                 </div>
             </div>
         `;
         document.body.appendChild(modal);
 
         const candidateContainer = document.getElementById('bh-candidates');
-        data.candidates.forEach(candidate => {
-            const btn = document.createElement('button');
-            btn.className = 'bh-candidate-btn';
-            btn.textContent = candidate.name;
-            btn.dataset.id = candidate.id;
-            btn.addEventListener('click', () => {
-                if (blackholeCountdownInterval) clearInterval(blackholeCountdownInterval);
-                socket.emit('skip target selected', { targetId: candidate.id });
-                modal.remove();
-            });
-            candidateContainer.appendChild(btn);
+        let picked = false;
+        data.candidates.forEach((candidate, idx) => {
+            const tr = document.createElement('tr');
+            tr.className = 'attendance-row';
+            tr.dataset.id = candidate.id;
+            const numTd = document.createElement('td');
+            numTd.textContent = String(idx + 1);
+            const nameTd = document.createElement('td');
+            nameTd.textContent = candidate.name;
+            const stampTd = document.createElement('td');
+            const stampSpan = document.createElement('span');
+            stampSpan.className = 'stamp-slot';
+            stampSpan.textContent = '출석';
+            stampTd.appendChild(stampSpan);
+            tr.appendChild(numTd);
+            tr.appendChild(nameTd);
+            tr.appendChild(stampTd);
+
+            if (isActor) {
+                tr.addEventListener('click', () => {
+                    if (picked) return;
+                    picked = true;
+                    if (blackholeCountdownInterval) clearInterval(blackholeCountdownInterval);
+                    socket.emit('skip target selected', { targetId: candidate.id });
+                });
+            }
+            candidateContainer.appendChild(tr);
         });
 
-        // 15초 카운트다운
-        let timeLeft = 15;
+        // 10초 카운트다운
+        let timeLeft = 10;
         const progressEl = document.getElementById('bh-timer-progress');
         const textEl = document.getElementById('bh-timer-text');
         blackholeCountdownInterval = setInterval(() => {
             timeLeft--;
-            if (progressEl) progressEl.style.width = `${(timeLeft / 15) * 100}%`;
+            if (progressEl) progressEl.style.width = `${(timeLeft / 10) * 100}%`;
             if (textEl) textEl.textContent = `${timeLeft}초`;
             if (timeLeft <= 0) {
                 clearInterval(blackholeCountdownInterval);
-                modal.remove();
             }
         }, 1000);
     });
 
-    socket.on('blackhole target confirmed', () => {
-        // 팝업이 남아있으면 닫기 (타임아웃 or 타인의 선택 확정 시)
-        const modal = document.getElementById('blackhole-modal');
-        if (modal) modal.remove();
+    socket.on('blackhole target confirmed', (data) => {
         if (blackholeCountdownInterval) clearInterval(blackholeCountdownInterval);
+        const modal = document.getElementById('blackhole-modal');
+        if (!modal) return;
+        const row = data && data.targetId ? modal.querySelector(`.attendance-row[data-id="${data.targetId}"]`) : null;
+        if (row) {
+            row.classList.add('stamped');
+            const slot = row.querySelector('.stamp-slot');
+            if (slot) slot.textContent = '결석';
+            setTimeout(() => modal.remove(), 520);
+        } else {
+            modal.remove();
+        }
     });
 
     socket.on('update board', (newBoard) => {
+        if (isGameStarted && popupActive) {
+            // 이벤트 팝업이 떠 있는 동안에는 보드 교체를 보류했다가 팝업이 닫히는 즉시 눈앞에서 뒤집히며 섞이도록 처리
+            pendingShuffleBoard = newBoard;
+            return;
+        }
         renderBoard(newBoard);
         updateBoardVisuals();
         if (turnTimerInterval) clearInterval(turnTimerInterval);
         manualStartArea.style.display = 'none';
         if (!isGameStarted) {
-            showBigEvent('🚀', '게임 시작!', `목표: ${targetLines}줄 빙고!`, 'good');
+            showBigEvent('', '게임 시작!', `목표: ${targetLines}줄 빙고!`, 'good');
         }
     });
 
     socket.on('all players ready', () => {
-        if (window.showToast) window.showToast('모든 플레이어가 준비됐습니다! 🎉', 'success');
-        if (amIHost) {
-            manualStartArea.style.display = 'block';
+        if (amIHost && hostManualStartBtn) {
+            hostManualStartBtn.style.display = 'inline-flex';
             hostManualStartBtn.disabled = false;
-            hostManualStartBtn.style.opacity = '1';
-            hostManualStartBtn.style.cursor = 'pointer';
+            hostManualStartBtn.classList.add('all-ready');
+            hostManualStartBtn.innerHTML = '<span id="host-btn-text">게임 시작</span>';
         }
     });
 
     socket.on('not all players ready', () => {
-        if (amIHost) {
+        if (amIHost && hostManualStartBtn) {
+            hostManualStartBtn.style.display = 'inline-flex';
             hostManualStartBtn.disabled = true;
-            hostManualStartBtn.style.opacity = '0.6';
-            hostManualStartBtn.style.cursor = 'not-allowed';
+            hostManualStartBtn.classList.remove('all-ready');
+            hostManualStartBtn.innerHTML = '<span id="host-btn-text">게임 시작 (준비 대기 중)</span>';
         }
     });
 
     socket.on('game over', (data) => {
-        stopBingoBgm();
-        playEvent();
+        stopBingoBgm(800);
+        setTimeout(() => {
+            if (window.soundManager && typeof window.soundManager.playBingoSchoolBell === 'function') {
+                window.soundManager.playBingoSchoolBell();
+            } else {
+                playEvent();
+            }
+        }, 500);
         if (turnTimerInterval) clearInterval(turnTimerInterval);
         turnTimerBar.style.display = 'none';
 
-        calledNumbersDisplay.textContent = '';
-        bingoBoard.innerHTML = '';
-
-        const winnerObj = typeof data.winner === 'object' ? data.winner : { name: data.winner, color: '#50C9A0' };
+        const useEventsMode = data.useEvents !== undefined ? data.useEvents : useEventsGlobal;
+        const winnerObj = typeof data.winner === 'object' ? data.winner : { name: data.winner, color: '#22C55E' };
         const mappedStats = (data.stats || []).map(s => ({
             id: s.id,
             name: s.name,
             color: s.color || '#FC944D',
+            costume: s.costume || [],
+            rank: s.rank,
             stat1: `${s.bingoCount || 0}줄`,
-            stat2: `${s.eventUsed || 0}회`,
-            isWinner: s.name === winnerObj.name
+            stat2: useEventsMode ? `${s.eventUsed || 0}회` : `${s.checkedCount !== undefined ? s.checkedCount : 0} / 25칸`,
+            isWinner: s.isWinner !== undefined ? s.isWinner : (s.name === winnerObj.name)
         }));
 
-        if (window.showGameResultModal) {
+        const openResultModal = () => {
+            if (!window.showGameResultModal) return;
             window.showGameResultModal({
                 mode: 'bingo',
                 modeName: '빙고',
+                customTitle: '빙고 게임 결과',
                 winner: winnerObj,
                 stat1Header: '빙고 줄 수',
-                stat2Header: '이벤트 사용',
-                rules: [
+                stat2Header: useEventsMode ? '이벤트 사용' : '체크한 칸',
+                rules: useEventsMode ? [
                     '1위: 목표 빙고 줄 수 선착순 완성 (우승)',
-                    '2위 이하: 총 완성한 빙고 줄 수가 많은 순',
-                    '줄 수 동점 시: 이벤트 아이템 적게 사용 순 (동일 시 입장 순)'
+                    '2위 이하: 완성한 빙고 줄 수가 많은 순',
+                    '줄 수 동점 시: 이벤트 사용 횟수가 적은 순 (동률 시 공동 순위)'
+                ] : [
+                    '1위: 목표 빙고 줄 수 선착순 완성 (우승)',
+                    '2위 이하: 완성한 빙고 줄 수가 많은 순',
+                    '줄 수 동점 시: 체크한 칸 수가 많은 순 (동률 시 공동 순위)'
                 ],
                 stats: mappedStats,
                 history: null,
                 onConfirm: () => {
+                    finalizeGameOverUI();
                     socket.emit('confirm result');
+                    document.body.classList.remove('game-mode-bingo');
+                    const bContainer = document.getElementById('bingo-container');
+                    if (bContainer) {
+                        bContainer.classList.remove('stage-setup-phase', 'stage-ingame-phase');
+                    }
+                    if (typeof window.returnToWaitingStage === 'function') {
+                        window.returnToWaitingStage();
+                    } else if (typeof showContainer === 'function') {
+                        showContainer('lobby-container');
+                    }
+                    if (typeof updateIntegratedLobbySettingsPreview === 'function') {
+                        updateIntegratedLobbySettingsPreview('bingo');
+                    }
                 }
             });
+        };
+
+        const finalizeGameOverUI = () => {
+            calledNumbersDisplay.textContent = '';
+            bingoBoard.innerHTML = '';
+            if (victoryBingoBtn) victoryBingoBtn.style.display = 'none';
+            if (themeTitle) themeTitle.style.display = 'none';
+            if (readyButton) readyButton.style.display = 'none';
+            if (turnDisplay) turnDisplay.style.display = 'none';
+            if (inputControls) inputControls.style.display = 'none';
+            isGameStarted = false;
+            if (playerUI) playerUI.style.display = 'none';
+
+            if (readyStatusDisplay) readyStatusDisplay.style.display = 'none';
+            bingoBoard.classList.remove('inactive-board');
+            bingoBoard.classList.remove('active-board');
+            currentProgressMap = {};
+            lockedWords = {};
+            const leftoverBhModal = document.getElementById('blackhole-modal');
+            if (leftoverBhModal) leftoverBhModal.remove();
+            if (blackholeCountdownInterval) {
+                clearInterval(blackholeCountdownInterval);
+                blackholeCountdownInterval = null;
+            }
+            if (document.getElementById('turn-track')) document.getElementById('turn-track').style.display = 'none';
+
+            // [이슈 28 해결] 3초 승리 연출 완료 후 최신 대기실 화면으로 복원
+            window.updateBingoRoleUI(amIHost);
+            if (typeof showContainer === 'function') {
+                showContainer('lobby-container');
+            }
+            document.body.classList.remove('game-mode-bingo');
+            document.body.classList.add('in-lobby', 'stage-waiting', 'lobby-theme-bingo');
+            const bContainerEnd = document.getElementById('bingo-container');
+            if (bContainerEnd) {
+                bContainerEnd.classList.remove('stage-setup-phase', 'stage-ingame-phase');
+            }
+            const stageSelection = document.getElementById('selection-stage');
+            const stageWaiting = document.getElementById('waiting-stage');
+            if (stageSelection) stageSelection.style.display = 'none';
+            if (stageWaiting) stageWaiting.style.display = 'flex';
+            if (typeof updateIntegratedLobbySettingsPreview === 'function') {
+                updateIntegratedLobbySettingsPreview('bingo');
+            }
+        };
+
+        const victoryOverlay = document.getElementById('bingo-victory-overlay');
+        const victoryWinner = document.getElementById('bingo-victory-winner');
+        const RESULT_MODAL_DELAY_MS = 5800; // 브금 페이드(0.5초) + 종료 종소리(~4.9초) 종료 후 0.4초 뒤 결과창 표시
+        if (victoryOverlay && data.winner && winnerObj.name) {
+            if (victoryWinner) {
+                victoryWinner.textContent = `${winnerObj.name} 님 빙고!`;
+            }
+            victoryOverlay.style.display = 'flex';
+            setTimeout(() => {
+                victoryOverlay.style.display = 'none';
+                openResultModal();
+            }, RESULT_MODAL_DELAY_MS);
+        } else {
+            setTimeout(() => {
+                openResultModal();
+            }, RESULT_MODAL_DELAY_MS);
         }
-        if (victoryBingoBtn) victoryBingoBtn.style.display = 'none';
-        themeTitle.style.display = 'none';
-        readyButton.style.display = 'none';
-        if (saveThemeBtn) saveThemeBtn.style.display = 'none';
-        turnDisplay.style.display = 'none';
-        inputControls.style.display = 'none';
-        isGameStarted = false;
-        playerUI.style.display = 'none';
-
-        readyStatusDisplay.style.display = 'none';
-        bingoBoard.classList.remove('inactive-board');
-        bingoBoard.classList.remove('active-board');
-        currentProgressMap = {};
-        if (document.getElementById('turn-track')) document.getElementById('turn-track').style.display = 'none';
-
-        // [이슈 28 해결] 게임 종료 후 최신 대기실 화면으로 안전하게 복원
-        isGameStarted = false;
-        window.updateBingoRoleUI(amIHost);
     });
 
     socket.on('false bingo', (msg) => {
@@ -1973,20 +3120,52 @@
         calledNumbersDisplay.textContent = '';
         bingoBoard.innerHTML = '';
         if (victoryBingoBtn) victoryBingoBtn.style.display = 'none';
-        themeTitle.style.display = 'none';
-        readyButton.style.display = 'none';
-        if (saveThemeBtn) saveThemeBtn.style.display = 'none';
-        turnDisplay.style.display = 'none';
-        inputControls.style.display = 'none';
+        if (themeTitle) themeTitle.style.display = 'none';
+        if (readyButton) readyButton.style.display = 'none';
+        if (turnDisplay) turnDisplay.style.display = 'none';
+        if (inputControls) inputControls.style.display = 'none';
         isGameStarted = false;
-        playerUI.style.display = 'none';
+        isMyReady = false;
+        isMyTurn = false;
+        if (playerUI) playerUI.style.display = 'none';
 
-        readyStatusDisplay.style.display = 'none';
+        if (readyStatusDisplay) readyStatusDisplay.style.display = 'none';
         bingoBoard.classList.remove('inactive-board');
         bingoBoard.classList.remove('active-board');
         currentProgressMap = {};
+        lockedWords = {};
+        const leftoverBhModal = document.getElementById('blackhole-modal');
+        if (leftoverBhModal) leftoverBhModal.remove();
+        if (blackholeCountdownInterval) {
+            clearInterval(blackholeCountdownInterval);
+            blackholeCountdownInterval = null;
+        }
         if (document.getElementById('turn-track')) {
             document.getElementById('turn-track').style.display = 'none';
+        }
+        const victoryOverlay = document.getElementById('bingo-victory-overlay');
+        if (victoryOverlay) victoryOverlay.style.display = 'none';
+
+        // 인원 부족 중단/기권승 복귀 시에도 빙고 대기방 테마 클래스 및 컨테이너 완전 복원
+        resetAILoader();
+        if (typeof showContainer === 'function') {
+            showContainer('lobby-container');
+        }
+        document.body.classList.remove('game-mode-bingo', 'stage-selection');
+        document.body.classList.add('in-lobby', 'stage-waiting', 'lobby-theme-bingo');
+        const bContainerEnd = document.getElementById('bingo-container');
+        if (bContainerEnd) {
+            bContainerEnd.classList.remove('stage-setup-phase', 'stage-ingame-phase');
+        }
+        const stageSelection = document.getElementById('selection-stage');
+        const stageWaiting = document.getElementById('waiting-stage');
+        if (stageSelection) stageSelection.style.display = 'none';
+        if (stageWaiting) stageWaiting.style.display = 'flex';
+        if (typeof updateIntegratedLobbySettingsPreview === 'function') {
+            updateIntegratedLobbySettingsPreview('bingo');
+        }
+        if (typeof window.renderPlayerMatrix === 'function' && Array.isArray(window.roomPlayers)) {
+            window.renderPlayerMatrix(window.roomPlayers);
         }
 
         window.updateBingoRoleUI(amIHost);
@@ -2001,10 +3180,28 @@
         }
     });
 
-    // 방 모드가 lobby로 강제 복귀되었을 때 인게임 화면 정리
+    // 방 모드가 빙고 외 모드로 복귀되었을 때 입력 중/인게임 화면 모두 정리
     socket.on('game changed', (mode) => {
-        if (mode === 'lobby' && isGameStarted) {
+        const bCont = document.getElementById('bingo-container');
+        const isBingoActive = isGameStarted || document.body.classList.contains('game-mode-bingo') || (bCont && !bCont.classList.contains('hidden-container'));
+        if (mode !== 'bingo' && isBingoActive) {
             resetBingoToLobbyUI();
+            if (mode === 'lobby') {
+                document.body.classList.remove('stage-waiting', 'lobby-theme-bingo');
+                document.body.classList.add('stage-selection');
+                const stageSel = document.getElementById('selection-stage');
+                const stageWait = document.getElementById('waiting-stage');
+                if (stageSel) stageSel.style.display = 'flex';
+                if (stageWait) stageWait.style.display = 'none';
+            }
+        }
+    });
+
+    // 인원 부족으로 인한 게임 강제 중단 수신
+    socket.on('game stopped insufficient', (data) => {
+        resetBingoToLobbyUI();
+        if (window.showToast) {
+            window.showToast(`플레이어가 부족하여(${data.minRequired || 2}명 미만) 게임이 중단되었습니다.`, 'warning');
         }
     });
 })();

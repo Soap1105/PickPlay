@@ -2,15 +2,37 @@
 <html>
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/images/Pick_mascot_layered_final.svg">
     <title>PickPlay</title>
-    <link rel="stylesheet" href="/css/common.css">
-    <link rel="stylesheet" id="game-stylesheet" href=""> <!-- Dynamically loaded css -->
-    <link rel="stylesheet" href="/css/bomb.css"> <!-- Bomb specific styles (static for now or handled by room.js) -->
-    <link rel="stylesheet" href="/css/liar.css"> <!-- Liar specific styles -->
+    <meta name="description" content="지금 방에 입장해서 빙고 · 라이어 · 폭탄 돌리기를 함께 플레이해 보세요.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PickPlay">
+    <meta property="og:title" content="PickPlay 게임방 초대">
+    <meta property="og:description" content="지금 방에 입장해서 빙고 · 라이어 · 폭탄 돌리기를 함께 플레이해 보세요.">
+    <meta property="og:image" content="/images/og_pickplay.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="PickPlay 게임방 초대">
+    <meta name="twitter:description" content="지금 방에 입장해서 빙고 · 라이어 · 폭탄 돌리기를 함께 플레이해 보세요.">
+    <meta name="twitter:image" content="/images/og_pickplay.png">
+    <link rel="stylesheet" href="/css/common.css?v=6.1"> <!-- 스타일 C 단일 라이트 기준 토큰 확립 -->
+    <link rel="stylesheet" href="/css/bomb.css?v=26.11.70"> <!-- 스타일 C 화산 고원 인게임 테마 v26.11.70 -->
+    <link rel="stylesheet" href="/css/lobby.css?v=10.2"> <!-- 스타일 C 1단계 로비 전용 v10.2 -->
+    <link rel="stylesheet" href="/css/customizing.css?v=26.11.79"> <!-- 캐릭터 커스터마이징 쇼룸 전용 -->
+    <link rel="stylesheet" href="/css/waiting-bingo.css?v=26.11.67"> <!-- 스타일 C 2단계 빙고 대기실 v26.11.67 -->
+    <link rel="stylesheet" href="/css/waiting-liar.css?v=26.11.78"> <!-- 스타일 C 2단계 라이어 수사본부 대기실 v26.11.78 -->
+    <link rel="stylesheet" href="/css/waiting-bomb.css?v=26.11.67"> <!-- 스타일 C 2단계 폭탄 돌리기 화산 고원 대기실 v26.11.67 -->
+    <link rel="stylesheet" href="/css/ingame-liar.css?v=26.12.05"> <!-- 스타일 C 3단계 라이어 수사 서류철 인게임 v26.12.05 -->
+    <link rel="stylesheet" href="/css/modals.css?v=26.11.84"> <!-- 전역 모달/오버레이 (설정, 꾸미기, 강퇴, 로딩, 토스트) -->
+    <link rel="stylesheet" href="/css/bingo.css?v=26.11.42"> <!-- 빙고 칠판 테마 영구 고정 링크 -->
+    <link rel="stylesheet" id="game-stylesheet" href=""> <!-- Dynamically loaded css (Liar/Bomb) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Montserrat:wght@800;900&family=Outfit:wght@400;600;700&display=swap"
+        rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
@@ -514,43 +536,107 @@
         </div>
     </div>
 
-    <!-- AI 생성 로딩 모달 (배경 조작 차단용 불투명 팝업) -->
-    <div id="ai-loading-modal" class="modal"
-        style="display: none; align-items: center; justify-content: center; z-index: 15000; background: rgba(0,0,0,0.85); position: fixed; inset: 0; width: 100%; height: 100%;">
-        <div class="modal-content"
-            style="text-align: center; border-radius: 20px; padding: 40px 30px; box-shadow: 0 15px 35px rgba(0,0,0,0.6); max-width: 440px; width: 90%; margin: 0 auto; background: #1a1a2e; border: 1px solid rgba(100,181,246,0.25); position: relative;">
-            <!-- 호스트용 취소 버튼 -->
-            <button id="ai-loading-cancel-btn"
-                style="position: absolute; top: 15px; right: 18px; background: transparent; border: none; color: rgba(255,255,255,0.4); font-size: 1.3rem; cursor: pointer; transition: color 0.2s; outline: none;">
-                <i class="fas fa-times"></i>
-            </button>
-            
-            <!-- 세련된 로딩 스피너 (이모지 대체) -->
-            <div class="ai-spinner-container">
-                <div class="ai-modern-spinner"></div>
+    <!-- AI 생성 로딩 모달 (교실 칠판 프레임 & 등교 러닝 연출) -->
+    <div id="ai-loading-modal" class="modal ai-chalk-overlay" style="display: none;">
+        <div class="ai-chalk-modal" role="dialog" aria-modal="true" aria-labelledby="ai-loading-title">
+            <div class="ai-chalk-header">
+                <h3 id="ai-loading-title" class="ai-chalk-title">주제 단어 준비 중...</h3>
+                <span id="ai-progress-percent" class="ai-chalk-percent">0%</span>
             </div>
 
-            <h3 style="color: #fffffe; margin-top: 0; font-size: 1.22rem; font-weight: 800; line-height: 1.5; margin-bottom: 8px; letter-spacing: -0.5px;">주제 단어 생성 중...</h3>
-            
-            <!-- 실시간 작업 현황 -->
-            <div id="ai-progress-step" style="color: #64b5f6; font-size: 0.9rem; font-weight: bold; margin-bottom: 24px; min-height: 20px;">
-                단어 생성 준비 중...
-            </div>
+            <div class="ai-chalk-body-slot">
+                <!-- 1) 등교 러닝 뷰 -->
+                <div id="ai-runner-view" class="ai-runner-view">
+                    <div class="ai-landmarks-row">
+                        <div class="ai-landmark" aria-hidden="true">
+                            <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="42" y="10" width="8" height="14" rx="1" fill="#8C5230" stroke="#2C1810" stroke-width="2.5"/>
+                                <circle cx="46" cy="6" r="2.2" fill="#FAF6EE" opacity="0.7"/>
+                                <circle cx="49" cy="3.5" r="1.6" fill="#FAF6EE" opacity="0.5"/>
+                                <rect x="12" y="29" width="40" height="29" rx="2" fill="#FFF8EE" stroke="#2C1810" stroke-width="3"/>
+                                <polygon points="32,9 6,30 58,30" fill="#FC944D" stroke="#2C1810" stroke-width="3" stroke-linejoin="round"/>
+                                <polygon points="32,14 14,29 50,29" fill="#FFB347" stroke="#2C1810" stroke-width="2" stroke-linejoin="round"/>
+                                <rect x="17" y="36" width="11" height="10" rx="1.5" fill="#FFE885" stroke="#2C1810" stroke-width="2.2"/>
+                                <line x1="22.5" y1="36" x2="22.5" y2="46" stroke="#2C1810" stroke-width="1.6"/>
+                                <line x1="17" y1="41" x2="28" y2="41" stroke="#2C1810" stroke-width="1.6"/>
+                                <rect x="35" y="38" width="11" height="20" rx="2" fill="#8C5230" stroke="#2C1810" stroke-width="2.5"/>
+                                <circle cx="43.5" cy="48" r="1.5" fill="#FFE885"/>
+                                <rect x="6" y="56" width="52" height="4" rx="2" fill="#50C9A0" stroke="#2C1810" stroke-width="2"/>
+                            </svg>
+                        </div>
+                        <div class="ai-landmark" aria-hidden="true">
+                            <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                                <line x1="32" y1="3" x2="32" y2="14" stroke="#FAF6EE" stroke-width="2.5" stroke-linecap="round"/>
+                                <polygon points="32,4 44,7.5 32,11" fill="#FF7675" stroke="#2C1810" stroke-width="2" stroke-linejoin="round"/>
+                                <rect x="4" y="29" width="56" height="29" rx="2" fill="#F3D5B5" stroke="#2C1810" stroke-width="3"/>
+                                <rect x="8" y="34" width="10" height="8" rx="1" fill="#A5D8FF" stroke="#2C1810" stroke-width="2"/>
+                                <rect x="8" y="45" width="10" height="8" rx="1" fill="#A5D8FF" stroke="#2C1810" stroke-width="2"/>
+                                <rect x="46" y="34" width="10" height="8" rx="1" fill="#A5D8FF" stroke="#2C1810" stroke-width="2"/>
+                                <rect x="46" y="45" width="10" height="8" rx="1" fill="#A5D8FF" stroke="#2C1810" stroke-width="2"/>
+                                <rect x="20" y="23" width="24" height="35" fill="#FFF8EE" stroke="#2C1810" stroke-width="3"/>
+                                <polygon points="17,24 32,12 47,24" fill="#D96B27" stroke="#2C1810" stroke-width="3" stroke-linejoin="round"/>
+                                <circle cx="32" cy="30" r="5" fill="#FFFFFF" stroke="#2C1810" stroke-width="2.2"/>
+                                <polyline points="32,27 32,30 34.5,31.5" fill="none" stroke="#2C1810" stroke-width="1.8" stroke-linecap="round"/>
+                                <rect x="26" y="42" width="12" height="16" rx="1.5" fill="#8C5230" stroke="#2C1810" stroke-width="2.5"/>
+                                <line x1="32" y1="42" x2="32" y2="58" stroke="#2C1810" stroke-width="2"/>
+                            </svg>
+                        </div>
+                    </div>
 
-            <div style="width: 100%; height: 10px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,0.05);">
-                <div id="ai-progress-bar"
-                    style="position: absolute; left: 0; top: 0; height: 100%; width: 0%; background: linear-gradient(90deg, #3498db, #64b5f6); border-radius: 99px;">
+                    <div class="ai-runner-track-wrap">
+                        <div class="ai-runner-track">
+                            <div id="ai-progress-bar" class="ai-runner-fill"></div>
+                            <div id="ai-runner-mascot" class="ai-runner-mascot is-running">
+                                <svg viewBox="0 0 1254 1254" xmlns="http://www.w3.org/2000/svg">
+                                    <g class="ai-run-body">
+                                        <!-- PickPlay 원본 마스코트 -->
+                                        <path class="player-color" style="stroke:#4A1715;stroke-width:34;stroke-linejoin:round;stroke-linecap:round;"
+                                            d="M 949.0,257.0 L 937.0,249.0 L 916.0,240.0 L 902.0,239.0 L 897.0,241.0 L 892.0,251.0 L 893.0,276.0 L 887.0,295.0 L 869.0,313.0 L 857.0,320.0 L 842.0,325.0 L 833.0,323.0 L 817.0,312.0 L 781.0,294.0 L 739.0,280.0 L 692.0,271.0 L 634.0,268.0 L 573.0,274.0 L 533.0,283.0 L 502.0,293.0 L 453.0,315.0 L 401.0,348.0 L 386.0,346.0 L 370.0,339.0 L 353.0,323.0 L 348.0,312.0 L 348.0,284.0 L 344.0,273.0 L 332.0,272.0 L 326.0,274.0 L 302.0,289.0 L 281.0,310.0 L 269.0,328.0 L 255.0,358.0 L 247.0,389.0 L 246.0,421.0 L 249.0,441.0 L 262.0,472.0 L 273.0,486.0 L 273.0,491.0 L 254.0,526.0 L 243.0,553.0 L 231.0,593.0 L 224.0,632.0 L 222.0,670.0 L 226.0,698.0 L 231.0,713.0 L 247.0,738.0 L 247.0,742.0 L 240.0,747.0 L 214.0,748.0 L 192.0,754.0 L 174.0,764.0 L 158.0,779.0 L 147.0,799.0 L 142.0,823.0 L 147.0,848.0 L 158.0,867.0 L 168.0,878.0 L 187.0,892.0 L 220.0,907.0 L 261.0,915.0 L 310.0,915.0 L 314.0,919.0 L 310.0,952.0 L 310.0,978.0 L 314.0,999.0 L 323.0,1021.0 L 329.0,1030.0 L 349.0,1047.0 L 363.0,1054.0 L 383.0,1060.0 L 407.0,1064.0 L 440.0,1065.0 L 480.0,1059.0 L 516.0,1044.0 L 547.0,1022.0 L 604.0,1024.0 L 724.0,1019.0 L 754.0,1042.0 L 778.0,1054.0 L 822.0,1063.0 L 852.0,1063.0 L 877.0,1059.0 L 895.0,1053.0 L 920.0,1038.0 L 939.0,1017.0 L 953.0,986.0 L 959.0,955.0 L 960.0,900.0 L 969.0,894.0 L 992.0,891.0 L 1034.0,878.0 L 1062.0,865.0 L 1081.0,853.0 L 1097.0,840.0 L 1112.0,822.0 L 1121.0,804.0 L 1125.0,787.0 L 1124.0,769.0 L 1119.0,753.0 L 1107.0,734.0 L 1098.0,726.0 L 1081.0,716.0 L 1067.0,712.0 L 1042.0,710.0 L 1016.0,714.0 L 1009.0,709.0 L 1009.0,704.0 L 1021.0,689.0 L 1030.0,672.0 L 1037.0,649.0 L 1040.0,621.0 L 1038.0,589.0 L 1031.0,557.0 L 1020.0,524.0 L 1002.0,486.0 L 981.0,454.0 L 981.0,450.0 L 999.0,420.0 L 1005.0,399.0 L 1006.0,363.0 L 1002.0,343.0 L 993.0,316.0 L 983.0,296.0 L 970.0,277.0 Z" />
+                                        <g fill="#3A1412">
+                                            <path d="M 774.0,512.0 L 763.0,517.0 L 754.0,531.0 L 748.0,558.0 L 749.0,585.0 L 753.0,602.0 L 762.0,621.0 L 771.0,630.0 L 787.0,634.0 L 797.0,630.0 L 804.0,623.0 L 809.0,613.0 L 813.0,593.0 L 812.0,567.0 L 807.0,546.0 L 797.0,526.0 L 786.0,515.0 Z" />
+                                            <path d="M 463.0,540.0 L 456.0,543.0 L 444.0,559.0 L 438.0,579.0 L 436.0,603.0 L 439.0,627.0 L 447.0,647.0 L 458.0,659.0 L 472.0,662.0 L 482.0,658.0 L 489.0,651.0 L 494.0,641.0 L 498.0,624.0 L 499.0,603.0 L 494.0,573.0 L 486.0,554.0 L 474.0,542.0 Z" />
+                                        </g>
+                                        <path d="M 634.0,639.0 L 599.0,647.0 L 583.0,656.0 L 566.0,673.0 L 577.0,707.0 L 592.0,731.0 L 615.0,750.0 L 639.0,755.0 L 661.0,746.0 L 677.0,728.0 L 690.0,698.0 L 695.0,661.0 L 672.0,646.0 Z"
+                                            fill="#F7B4C1" style="stroke:#4A1715;stroke-width:26;stroke-linejoin:round;" />
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ai-status-group">
+                        <p id="ai-progress-step" class="ai-status-line">단어 생성 준비 중...</p>
+                        <p id="ai-elapsed-text" class="ai-elapsed-line">경과: 0초 (보통 10~20초 소요)</p>
+                    </div>
                 </div>
+
+                <!-- 2) 폴백/에러 뷰 (고정 크기 슬롯 전환) -->
+                <div id="ai-fallback-view" class="ai-fallback-view">
+                    <div class="ai-fallback-hero">
+                        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="20" y="22" width="60" height="58" rx="22" fill="#FC944D" stroke="#2C1810" stroke-width="6"/>
+                            <path d="M 33 43 L 43 48 L 33 53" fill="none" stroke="#2C1810" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M 67 43 L 57 48 L 67 53" fill="none" stroke="#2C1810" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="50" cy="63" r="4.5" fill="#2C1810"/>
+                            <path d="M 78 24 Q 84 32 78 38 Q 72 32 78 24 Z" fill="#60A5FA" stroke="#2C1810" stroke-width="3"/>
+                        </svg>
+                        <p id="ai-fallback-msg" class="ai-fallback-msg"></p>
+                    </div>
+                    <div id="ai-fallback-grid" class="ai-theme-grid"></div>
+                </div>
+            </div>
+
+            <div class="ai-chalk-footer">
+                <button type="button" id="ai-manual-fill-btn" class="ai-foot-btn" style="display:none;">빙고 칸 직접 채우기</button>
+                <button type="button" id="ai-retry-btn" class="ai-foot-btn primary" style="display:none;">다시 시도</button>
+                <button type="button" id="ai-loading-cancel-btn" class="ai-foot-btn">취소</button>
             </div>
         </div>
     </div>
 
     <header id="top-global-header">
         <div class="header-side-left"></div>
-        <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
-            <h1 id="game-title" style="margin: 0;">PickPlay 대기실</h1>
-            <span class="header-version-badge" style="font-size: 0.72rem; font-weight: 800; color: #38bdf8; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); padding: 2px 7px; border-radius: 999px; letter-spacing: 0.5px;">v1.9.0</span>
-        </div>
+        <h1 id="game-title">PickPlay 대기실</h1>
         <div class="header-side-right">
             <!-- 사운드 제어 팝오버 래퍼 -->
             <div class="sound-popover-wrapper" id="global-sound-controller">
@@ -560,37 +646,40 @@
 
                 <div class="sound-popover-card" id="sound-popover-card">
                     <div class="popover-header">
-                        <span><i class="fas fa-sliders-h" style="color: #a29bfe; margin-right: 5px;"></i> 사운드 설정</span>
+                        <span><i class="fas fa-sliders-h sound-header-icon"></i> 사운드 설정</span>
                         <span id="sound-popover-close" class="popover-close-btn">&times;</span>
                     </div>
 
                     <!-- BGM 볼륨 -->
-                    <div class="volume-control-row">
+                    <div class="volume-control-row sound-row-bgm">
                         <div class="volume-label-row">
                             <span>배경음 (BGM)</span>
-                            <strong id="bgm-volume-label" style="color: #a29bfe;">7%</strong>
+                            <strong id="bgm-volume-label" class="sound-bgm-label">7%</strong>
                         </div>
                         <div class="volume-slider-row">
                             <i class="fas fa-music"></i>
-                            <input type="range" class="volume-range-input" id="bgm-volume-slider" min="0" max="100" value="7">
+                            <input type="range" class="volume-range-input" id="bgm-volume-slider" min="0" max="100"
+                                value="7">
                         </div>
                     </div>
 
                     <!-- SFX 볼륨 -->
-                    <div class="volume-control-row">
+                    <div class="volume-control-row sound-row-sfx">
                         <div class="volume-label-row">
                             <span>효과음 (SFX)</span>
-                            <strong id="sfx-volume-label" style="color: #55efc4;">50%</strong>
+                            <strong id="sfx-volume-label" class="sound-sfx-label">50%</strong>
                         </div>
                         <div class="volume-slider-row">
                             <i class="fas fa-bell"></i>
-                            <input type="range" class="volume-range-input" id="sfx-volume-slider" min="0" max="100" value="50">
+                            <input type="range" class="volume-range-input" id="sfx-volume-slider" min="0" max="100"
+                                value="50">
                         </div>
                     </div>
 
                     <!-- 전체 음소거 토글 버튼 -->
                     <button type="button" class="btn-mute-all" id="btn-mute-all">
-                        <i class="fas fa-volume-mute" style="margin-right: 5px;"></i> <span id="mute-all-label">전체 음소거</span>
+                        <i class="fas fa-volume-mute" style="margin-right: 5px;"></i> <span id="mute-all-label">전체
+                            음소거</span>
                     </button>
                 </div>
             </div>
@@ -602,7 +691,13 @@
         <div id="left-sidebar">
             <div id="user-section">
                 <div class="user-section-header">
-                    <span class="user-section-title">참여자 목록</span>
+                    <span class="user-section-title">출석부</span>
+                    <span class="sub-tag" id="bingo-target-lines-tag" style="display: none;">목표: 3줄 완성</span>
+                </div>
+                <!-- 범례 바 (빙고 전용: 참여자 목록 | 준비 상태 또는 줄·찬스) -->
+                <div class="roster-legend-bar" id="bingo-roster-legend" style="display: none;">
+                    <span>참여자 목록</span>
+                    <span id="bingo-roster-legend-right">줄(완성) · 찬스(잔여)</span>
                 </div>
                 <div id="user-grid"></div>
             </div>
@@ -621,11 +716,8 @@
                     <div class="selection-grid-layout">
                         <!-- 좌측: 세련된 게임 카드 컬럼 (1번 가로 배너형) -->
                         <div class="game-selector-panel" id="lobby-game-selector-panel">
-                            <div class="panel-header-title" style="border-bottom: 1px solid var(--border); padding-bottom: 8px; width: 100%; display: flex; justify-content: space-between; align-items: center;">
-                                <span id="lobby-panel-title-text"><i class="fas fa-list"></i> 게임 목록</span>
-                                <button type="button" class="lobby-custom-toggle-btn" id="lobby-custom-toggle-btn" style="background: rgba(108, 92, 231, 0.12); color: #6c5ce7; border: 1px solid rgba(108, 92, 231, 0.3); padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                                    <i class="fas fa-paint-brush"></i> <span id="lobby-custom-toggle-text">내 캐릭터 꾸미기</span>
-                                </button>
+                            <div class="panel-header-title">
+                                <span id="lobby-panel-title-text">게임 목록</span>
                             </div>
 
                             <!-- 방장 및 게스트 공통 게임 배너 카드 컬럼 -->
@@ -633,12 +725,14 @@
                                 <button class="lobby-game-card bingo-card active game-select-btn" data-game="bingo"
                                     id="lobby-card-bingo">
                                     <div class="banner-mascot-box">
-                                        <img src="/images/PickBingo1.png" alt="빙고 마스코트" class="banner-mascot-img default" />
-                                        <img src="/images/PickBingo2.png" alt="빙고 신난 마스코트" class="banner-mascot-img hover" />
+                                        <img src="/images/PickBingo1.png" alt="빙고 마스코트"
+                                            class="banner-mascot-img default" />
+                                        <img src="/images/PickBingo2.png" alt="빙고 신난 마스코트"
+                                            class="banner-mascot-img hover" />
                                     </div>
                                     <div class="game-meta">
                                         <div class="game-title-text">빙고 게임</div>
-                                        <div class="game-desc-text">5×5 단어판을 채우고 줄을 완성해 외치세요!</div>
+                                        <div class="game-desc-text">5×5 단어판을 채우고 줄을 완성해 외치세요! 가장 먼저 3줄을 완성하면 승리!</div>
                                         <div class="game-tag-row">
                                             <span class="game-tag-badge">2인 이상</span>
                                             <span class="game-tag-exp">전략</span>
@@ -651,7 +745,8 @@
                                 <button class="lobby-game-card liar-card game-select-btn" data-game="liar"
                                     id="lobby-card-liar">
                                     <div class="banner-mascot-box">
-                                        <img src="/images/PickLiar1.png" alt="라이어 고민" class="banner-mascot-img default" />
+                                        <img src="/images/PickLiar1.png" alt="라이어 고민"
+                                            class="banner-mascot-img default" />
                                         <img src="/images/PickLiar2.png" alt="라이어 팻말" class="banner-mascot-img hover" />
                                     </div>
                                     <div class="game-meta">
@@ -669,8 +764,10 @@
                                 <button class="lobby-game-card bomb-card game-select-btn" data-game="bomb"
                                     id="lobby-card-bomb">
                                     <div class="banner-mascot-box">
-                                        <img src="/images/PickBomb1.png" alt="폭탄 마스코트" class="banner-mascot-img default" />
-                                        <img src="/images/PickBomb2.png" alt="폭탄 폭발 마스코트" class="banner-mascot-img hover" />
+                                        <img src="/images/PickBomb1.png" alt="폭탄 마스코트"
+                                            class="banner-mascot-img default" />
+                                        <img src="/images/PickBomb2.png" alt="폭탄 폭발 마스코트"
+                                            class="banner-mascot-img hover" />
                                     </div>
                                     <div class="game-meta">
                                         <div class="game-title-text">폭탄 돌리기</div>
@@ -687,9 +784,10 @@
 
                         <!-- 우측: 대기 중인 플레이어 매트릭스 그리드 -->
                         <div class="lobby-players-panel">
-                            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:8px; width: 100%;">
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:8px; width: 100%;">
                                 <div class="panel-header-title">
-                                    <i class="fas fa-users"></i> 대기실 파티원
+                                    대기실 파티원
                                 </div>
                                 <div id="lobby-user-count" class="player-count">참가: 0 / 8</div>
                             </div>
@@ -703,7 +801,7 @@
                     <div class="controls-panel">
                         <div style="flex: 1.2; display: flex; flex-direction: column; gap: 8px;">
                             <div class="preview-mini-card"
-                                style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px;">
+                                style="flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 12px 20px;">
                                 <div style="display: flex; align-items: center; gap: 10px;">
                                     <span
                                         style="font-size: 0.75rem; font-weight: 800; color: var(--accent); background: var(--surface-hover); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-subtle);">ROOM
@@ -712,10 +810,12 @@
                                         style="font-size: 0.95rem; font-weight: 800; color: var(--text-main); letter-spacing: 1px;"
                                         id="lobby-room-id-display">------</span>
                                 </div>
-                                <button class="btn-action btn-return" id="lobby-invite-btn"
-                                    style="padding: 6px 12px; font-size: 0.8rem; border-radius: 8px; margin: 0; cursor: pointer;">
-                                    <i class="fas fa-copy"></i> 초대 코드 복사
-                                </button>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <button class="btn-action btn-return" id="lobby-invite-btn"
+                                        style="padding: 6px 12px; font-size: 0.8rem; border-radius: 8px; margin: 0; cursor: pointer;">
+                                        <i class="fas fa-copy"></i> 초대 코드 복사
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -725,16 +825,18 @@
 
                 <!-- 2단계: 게임 대기방 (waiting-stage) -->
                 <div id="waiting-stage" style="display: none;">
-                    <div class="matrix-header"
-                        style="border:none; padding-bottom:0; margin-bottom: 12px; width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                        <h2 id="waiting-game-title"
-                            style="font-size: 1.4rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; margin: 0;">
-                            <img src="/images/PickBingo1.png" alt="빙고" style="width:40px; height:40px; object-fit:contain; vertical-align:middle; margin-right:10px;" /> 빙고 게임 대기방
+                    <div class="matrix-header">
+                        <h2 id="waiting-game-title">
+                            <img src="/images/PickBingo1.png" alt="빙고"
+                                style="cursor:pointer; transition:transform 0.15s ease;"
+                                onmouseenter="this.src='/images/PickBingo2.png'; this.style.transform='scale(1.1)';"
+                                onmouseleave="this.src='/images/PickBingo1.png'; this.style.transform='scale(1)';" /> 빙고
+                            게임 대기방
                         </h2>
 
                         <!-- 상단 타이틀 우측으로 이동한 실시간 게임 설정 프리뷰 바 -->
-                        <div class="preview-mini-card-top" style="display: flex; align-items: center; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; padding: 4px 12px;">
-                            <div class="preview-grid" id="integrated-preview-container" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <div class="preview-mini-card-top">
+                            <div class="preview-grid" id="integrated-preview-container">
                                 <!-- JS로 각 게임 설정 뱃지 렌더링 -->
                             </div>
                         </div>
@@ -743,9 +845,9 @@
                     <!-- 중앙 대기실 플레이어 매트릭스 그리드 -->
                     <div class="lobby-players-panel" style="flex: 1; min-height: 0; width: 100%;">
                         <div
-                            style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:8px; width: 100%;">
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; width: 100%;">
                             <div class="panel-header-title">
-                                <i class="fas fa-users"></i> 대기실 파티원
+                                대기실 파티원
                             </div>
                             <div id="waiting-user-count" class="player-count">참가: 0 / 8</div>
                         </div>
@@ -754,19 +856,22 @@
                         </div>
                     </div>
 
-                    <!-- 하단 컨트롤 패널 (좌우 균형 복원) -->
-                    <div class="controls-panel" style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding-top: 10px;">
-                        <button class="btn-action btn-custom" id="waiting-custom-toggle-btn"
-                            style="background: rgba(108, 92, 231, 0.15); color: #a29bfe; border: 1px solid rgba(108, 92, 231, 0.35); padding: 10px 18px; border-radius: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
-                            <i class="fas fa-paint-brush"></i> 내 캐릭터 꾸미기
-                        </button>
-                        <div class="button-group" style="display: flex; gap: 10px;">
+                    <!-- 하단 컨트롤 패널 -->
+                    <div class="controls-panel">
+                        <div class="waiting-room-code-wrap" id="waiting-room-code-wrap" style="display: none;">
+                            <span class="waiting-code-label">방 코드</span>
+                            <strong class="waiting-code-val" id="waiting-room-code-val">-</strong>
+                            <button type="button" class="waiting-code-copy-btn" id="waiting-code-copy-btn" title="방 코드 복사">
+                                <i class="fas fa-copy"></i> 복사
+                            </button>
+                        </div>
+                        <div class="button-group" style="display: flex; gap: 10px; margin-left: auto;">
                             <button class="btn-action btn-settings" id="integrated-settings-btn"
-                                style="display: none;"><i class="fas fa-cog"></i> 게임 설정</button>
-                            <button class="btn-action btn-start" id="integrated-start-btn" style="display: none;"><i
-                                    class="fas fa-play"></i> 게임 시작</button>
-                            <button class="btn-action btn-return" id="integrated-return-btn"><i
-                                    class="fas fa-arrow-left"></i> 대기실로</button>
+                                style="display: none;">게임 설정</button>
+                            <button class="btn-action btn-start" id="integrated-start-btn" style="display: none;">게임
+                                시작</button>
+                            <button class="btn-action btn-return" id="integrated-return-btn"
+                                onclick="window.handleReturnToLobby()">대기실로</button>
                         </div>
                     </div>
                 </div>
@@ -775,8 +880,6 @@
 
             <!-- ================= BINGO CONTAINER ================= -->
             <div id="bingo-container" class="hidden-container">
-                <div class="ready-status-display">준비 인원: 0 / 0</div>
-
                 <div class="setup-area bingo-setup" style="display: none;">
                     <!-- 기존 설정 보관용 -->
                     <input type="hidden" id="turn-order-select" value="host_first">
@@ -788,7 +891,7 @@
                         <h3>빙고 게임 설정</h3>
 
                         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
-                            <button id="open-settings-bingo" class="start-btn settings-open-btn">⚙️ 게임 설정</button>
+                            <button id="open-settings-bingo" class="start-btn settings-open-btn">게임 설정</button>
                             <button id="start-game-bingo" class="start-btn" style="background-color: #2ecc71;">게임
                                 시작</button>
                         </div>
@@ -819,59 +922,158 @@
                     </div>
                 </div>
 
+                <!-- 수업 시작 종소리 & 마스코트 등교 달리기 오버레이 -->
+                <div class="bell-countdown-overlay" id="bingo-bell-overlay" style="display: none;">
+                    <div class="bell-intro-header">
+                        <div class="bell-intro-badge">1교시 종이 울렸습니다</div>
+                        <div class="bell-stamp-title" id="bingo-bell-title">빙고 수업 시작!</div>
+                    </div>
+                    <div class="bell-run-track" id="bingo-bell-run-track"></div>
+                    <div class="bell-stamp-sub" id="bingo-bell-sub">잠시 후 첫 번째 차례가 시작됩니다</div>
+                </div>
+
                 <div class="player-ui">
-                    <h2 id="theme-title" style="display: none;"></h2>
-                    <div id="turn-display" style="display: none;"></div>
-                    <div id="turn-timer-bar" style="display: none; width: 100%; max-width: 480px; position: relative; margin-bottom: 8px;">
-                        <div id="turn-timer-bar-track" class="legacy-timer-track">
-                            <div id="turn-timer-progress" class="legacy-timer-progress"></div>
+                    <div class="bingo-top-slot">
+                        <!-- 1단계 전용 상단 헤더 바 -->
+                        <div id="bingo-top-status-bar" class="stage1-header-bar">
+                            <div class="topic-headline">
+                                <span class="topic-pill">주제</span>
+                                <span id="theme-title">자유 주제</span>
+                            </div>
+                            <div class="ready-counter-box">
+                                준비 현황: <span id="ready-status-text">0</span> / <span id="total-status-text">0</span>
+                            </div>
+                        </div>
+
+                        <!-- 1단계 전용 가이드 띠 (긴 텍스트 제거 및 채운 칸 단독 심플 표기) -->
+                        <div id="stage1-guide-strip" class="stage1-guide-strip">
+                            <span id="filled-cells-indicator">채운 칸: <strong id="filled-cells-count">0</strong> / 25</span>
+                        </div>
+
+                        <!-- 2단계 인게임 전용: 1) 일체형 가로 턴 & 대형 타이머 배너 -->
+                        <div class="main-turn-banner" id="main-turn-banner" style="display: none;">
+                            <div class="turn-announcement-box">
+                                <div class="turn-highlight-headline" id="turn-highlight-headline">
+                                    <span class="turn-pill" id="turn-pill">내 차례</span>
+                                    <span id="turn-action-text">단어를 하나 선택하세요!</span>
+                                </div>
+                                <div class="next-turn-subtext" id="next-turn-subtext">
+                                    <span class="next-turn-label">다음 차례: <span id="next-player-name">-</span></span>
+                                    <span class="bingo-extra-turn-badge" id="bingo-extra-turn-badge" style="display: none;">+1 추가 턴</span>
+                                </div>
+                            </div>
+                            <div class="timer-headline-block">
+                                <div class="chalk-stick-rack">
+                                    <div class="chalk-stick-container" title="남은 시간 분필 게이지">
+                                        <div class="chalk-stick-body" id="timer-chalk-stick"></div>
+                                    </div>
+                                </div>
+                                <span class="timer-sec-large" id="timer-sec-display">15초</span>
+                            </div>
+                        </div>
+
+                        <!-- 2단계 인게임 전용: 2) 최근 호명 단어 패널 (지우개 애니메이션 탑재) -->
+                        <div class="recent-word-panel" id="recent-word-panel" style="display: none;">
+                            <div class="recent-meta-group">
+                                <span class="recent-title-label">최근 호명</span>
+                                <div class="chalk-word-stage" id="recent-stage">
+                                    <div class="chalk-eraser-model" id="eraser-tool">
+                                        <div class="eraser-wood-top"></div>
+                                        <div class="eraser-felt-bottom"></div>
+                                    </div>
+                                    <div class="eraser-dust-haze" id="eraser-dust"></div>
+                                    <span class="chalk-word-text" id="recent-chalk-text">-</span>
+                                </div>
+                            </div>
+                            <div class="recent-caller-tag" id="recent-caller-tag">
+                                호명자: <span id="recent-caller-name">-</span>
+                            </div>
+                        </div>
+
+                        <!-- 구형 JS 참조 호환용 히든 엘리먼트 -->
+                        <div id="turn-display" style="display: none;"></div>
+                        <div id="turn-timer-bar" style="display: none;">
+                            <div id="turn-timer-bar-track" class="legacy-timer-track">
+                                <div id="turn-timer-progress" class="legacy-timer-progress"></div>
+                            </div>
                             <span id="turn-timer-seconds" class="legacy-timer-text"></span>
                         </div>
-                    </div>
-                    <div id="called-numbers-display"></div>
-                    <div id="bingo-board"></div>
-
-                    <!-- [Refinement] 시작 버튼 디자인 단순화 (박스 및 메시지 제거) -->
-                    <div id="manual-start-area" style="display: none; margin: 10px 0; text-align: center;">
-                        <button id="host-manual-start-btn" class="start-btn host-start-btn-custom" disabled>게임
-                            시작!</button>
+                        <div id="called-numbers-display" style="display: none;"></div>
                     </div>
 
-                    <div id="input-controls" style="display: none; width: 100%; max-width: 500px; margin: 10px auto;">
-                        <div id="theme-buttons" style="display: flex; gap: 8px; margin-bottom: 10px;">
-                            <button id="load-theme-btn" class="theme-btn-base"
-                                style="flex: 1; background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.3); color: #c39bd3; padding: 10px 5px; font-size: 0.9rem; border-radius: 12px; cursor: pointer;">📂
-                                불러오기</button>
-                            <button id="save-theme-btn" class="theme-btn-base"
-                                style="flex: 1; background: rgba(230, 126, 34, 0.15); border: 1px solid rgba(230, 126, 34, 0.3); color: #f39c12; padding: 10px 5px; font-size: 0.9rem; border-radius: 12px; cursor: pointer;">💾
-                                저장</button>
-                            <button id="auto-fill-btn" class="theme-btn-base"
-                                style="flex: 1.2; background: rgba(46, 204, 113, 0.15); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; padding: 10px 5px; font-size: 0.85rem; border-radius: 12px; cursor: pointer;">⚡
-                                자동 채우기</button>
+                    <!-- 5×5 교실 칠판 빙고 보드 (1단계/2단계 공용) -->
+                    <div class="bingo-board-stage" id="bingo-board-stage">
+                        <div id="bingo-board"></div>
+                        <div class="stage1-chalk-intro" id="stage1-chalk-intro" style="display: none;">
+                            <div class="stage1-chalk-text-group" id="stage1-chalk-text-group">
+                                <div class="stage1-chalk-kicker">이번 시간 빙고 주제</div>
+                                <div class="stage1-chalk-topic" id="stage1-chalk-topic">자유 주제</div>
+                                <div class="stage1-chalk-goal" id="stage1-chalk-goal">목표: 3줄 완성</div>
+                            </div>
                         </div>
-                        <div id="reroll-buttons" style="display: flex; gap: 8px; margin-bottom: 12px;">
-                            <button id="bingo-shuffle-btn" class="theme-btn-base"
-                                style="flex: 1; background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; padding: 10px 5px; font-size: 0.9rem; border-radius: 12px; cursor: pointer;">🎲
-                                셔플</button>
-                            <button id="bingo-reroll-btn" class="theme-btn-base"
-                                style="flex: 1.5; background: rgba(241, 196, 15, 0.15); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; padding: 10px 5px; font-size: 0.9rem; border-radius: 12px; cursor: pointer;">🔄
-                                단어 리롤 (<span id="reroll-count-display">0/0</span>)</button>
+                        <div class="stage1-intro-eraser" id="stage1-intro-eraser" style="display: none;"></div>
+                        <!-- 야간자율학습: 전체 소등 + 책상 스탠드 스포트라이트 -->
+                        <div class="night-study-blackout" id="night-study-blackout"></div>
+                        <div class="night-study-lamp" id="night-study-lamp"></div>
+                        <!-- 학교 컨셉 이벤트 인-월드 오버레이 (분필 타이포 가로 띠) -->
+                        <div class="chalk-typo-callout" id="bingo-chalk-typo" style="display: none;">
+                            <div class="chalk-typo-actor" id="bingo-chalk-typo-actor" style="display: none;"></div>
+                            <div class="chalk-typo-title" id="bingo-chalk-typo-title"></div>
+                            <div class="chalk-typo-line"></div>
+                            <div class="chalk-typo-sub" id="bingo-chalk-typo-sub"></div>
                         </div>
-                        <button id="ready-button" class="start-btn" style="width: 100%; margin-bottom: 10px;">준비
-                            완료!</button>
+                        <div class="absent-sheet" id="bingo-absent-sheet" style="display: none;">
+                            <div class="absent-sheet-head">출석부 알림</div>
+                            <div class="absent-sheet-name" id="bingo-absent-name"></div>
+                            <div class="absent-sheet-stamp">결석 처리</div>
+                        </div>
+                        <div class="board-absent-stamp" id="board-absent-stamp" style="display: none;">결석!</div>
                     </div>
 
-                    <div id="bingo-action-area"
-                        style="display: none; width: 100%; max-width: 500px; margin: 20px auto; display: flex; gap: 12px;">
-                        <button id="event-trigger-btn" class="bingo-action-btn event-btn" disabled>
-                            <span class="btn-icon">⚡</span>
-                            <span class="btn-text">이벤트 사용!</span>
-                        </button>
-                        <button id="victory-bingo-btn" class="bingo-action-btn victory-btn" disabled>
-                            <span class="btn-icon">🏆</span>
-                            <span class="btn-text">BINGO!!</span>
-                        </button>
+                    <div class="bingo-bottom-slot">
+                        <!-- 1단계 하단 컨트롤 패널 -->
+                    <div id="input-controls" class="stage1-controls-area" style="display: none;">
+                        <!-- 1행: 보조 툴바 (3버튼 균등 배치) -->
+                        <div class="stage1-tool-group">
+                            <button id="auto-fill-btn" class="tool-tile-btn">자동 채우기</button>
+                            <button id="bingo-shuffle-btn" class="tool-tile-btn">셔플</button>
+                            <button id="bingo-reroll-btn" class="tool-tile-btn" style="display: none;">단어 리롤 (<span id="reroll-count-display">0/0 사용</span>)</button>
+                        </div>
+
+                        <!-- 2행: 메인 액션 버튼 (준비 완료 / 게임 시작 가로 50:50 나란히 배치) -->
+                        <div class="stage1-action-row">
+                            <button id="ready-button" class="main-action-btn btn-ready-toggle">
+                                <span id="ready-btn-text">준비 완료</span>
+                            </button>
+                            <button id="host-manual-start-btn" class="main-action-btn btn-host-start" disabled
+                                style="display: none;">
+                                <span id="host-btn-text">게임 시작 (준비 대기 중)</span>
+                            </button>
+                        </div>
                     </div>
+
+                        <!-- 2단계 인게임 하단 액션 버튼 바 -->
+                        <div id="bingo-action-area" style="display: none;">
+                            <button id="event-trigger-btn" class="bingo-action-btn event-btn" disabled>
+                                <span class="btn-text">이벤트 사용</span>
+                            </button>
+                            <button id="victory-bingo-btn" class="bingo-action-btn victory-btn" disabled>
+                                <span class="btn-text">빙고 완성!</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 빙고 선언 승리 연출 오버레이 (.player-ui 외부 배치로 3초 연출 보장) -->
+                <div id="bingo-victory-overlay" class="bingo-victory-overlay" style="display: none;">
+                    <div class="bingo-victory-letters" aria-label="BINGO">
+                        <span class="bingo-wave-letter" style="--letter-idx: 0;">B</span>
+                        <span class="bingo-wave-letter" style="--letter-idx: 1;">I</span>
+                        <span class="bingo-wave-letter" style="--letter-idx: 2;">N</span>
+                        <span class="bingo-wave-letter" style="--letter-idx: 3;">G</span>
+                        <span class="bingo-wave-letter" style="--letter-idx: 4;">O</span>
+                    </div>
+                    <div id="bingo-victory-winner" class="bingo-victory-winner"></div>
                 </div>
 
                 <!-- 빙고 전용 이벤트 디스플레이 -->
@@ -890,6 +1092,8 @@
                 <div class="setup-area liar-setup" style="display: none;">
                     <input type="hidden" id="win-target-select" value="3">
                     <input type="hidden" id="liar-sub-mode" value="classic">
+                    <input type="hidden" id="liar-desc-rounds" value="2">
+                    <input type="hidden" id="liar-turn-order-type" value="join_asc">
                     <div class="host-setup-glass">
                         <h3>라이어 게임 설정</h3>
                         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
@@ -924,17 +1128,210 @@
                 </div>
 
                 <div class="player-ui liar-player-ui">
+                    <!-- 1. 상단 통합 수사 턴 & 타이머 배너 (빙고 일체형 문법) -->
+                    <div class="top-investigation-bar" id="liar-stage-header">
+                        <div class="bar-left-meta">
+                            <span class="chip-mode" id="liar-mode-chip">클래식</span>
+                            <span class="badge-round" id="liar-stage-badge">진술 제1라운드</span>
+                            <span class="chip-category" id="liar-category-chip">단서: 미정</span>
+                        </div>
+                        <div class="bar-center-focus">
+                            <div class="turn-announcement" id="liar-turn-announcement">
+                                <span class="speaker-pill" id="liar-turn-pill">진술 중</span>
+                                <span class="speaker-name-strong" id="liar-speaker-name">-</span>
+                            </div>
+                        </div>
+                        <div class="bar-right-turn">
+                            <div class="timer-gauge-block">
+                                <span class="timer-seconds-num" id="liar-timer-sec">15s</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. 수사 테이블 메인 보드 (PickPlay 미색 펠트 테이블) -->
+                    <div class="liar-table-board" id="liar-table-board">
+                        <!-- [페이즈 1] 기밀 확인: 중앙 봉투 클릭 개봉 → 초대 편지 + 목걸이 입장 패스 전개 -->
+                        <div class="liar-phase-1-layer" id="liar-phase-1-layer">
+                            <!-- 1단계: 중앙 단독 기밀 봉투 -->
+                            <div class="liar-p1-sealed-stage">
+                                <div class="liar-p1-envelope" id="liar-p1-envelope">
+                                    <div class="liar-env-back"></div>
+                                    <div class="liar-env-front">
+                                        <span class="liar-env-recipient" id="liar-p1-recipient">TO. 수사관 귀하</span>
+                                        <span class="liar-env-case" id="liar-p1-case-tag">CASE #01 · TOP SECRET</span>
+                                    </div>
+                                    <div class="liar-env-flap-wrap">
+                                        <div class="liar-env-flap-fill"></div>
+                                        <svg class="liar-env-flap-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+                                            <polyline points="0,0 50,99 100,0" fill="none" stroke="#2C1810" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                                        </svg>
+                                    </div>
+                                    <div class="liar-wax-seal-btn">개봉</div>
+                                </div>
+                            </div>
+
+                            <!-- 2단계: 개봉 후 [좌: 초대 편지] + [우: 목걸이 입장 패스] -->
+                            <div class="liar-p1-unboxed">
+                                <div class="liar-opened-letter">
+                                    <div class="liar-letter-inner">
+                                        <div class="liar-letter-header">
+                                            <span class="liar-letter-to" id="liar-p1-letter-to">TO. 수사관 귀하</span>
+                                            <span class="liar-letter-stamp">CONFIDENTIAL</span>
+                                        </div>
+                                        <div class="liar-letter-body">
+                                            <div class="liar-letter-msg" id="liar-p1-letter-body">
+                                                본 사건은 극비 수사 회의입니다.
+                                            </div>
+                                        </div>
+                                        <div class="liar-letter-footer">
+                                            <span id="liar-p1-letter-bureau">PICKPLAY INVESTIGATION BUREAU · CASE #01</span>
+                                            <span>VERIFIED DOCUMENT</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="liar-entry-pass-wrap">
+                                    <svg class="liar-pass-lanyard" viewBox="0 0 140 320" preserveAspectRatio="none" fill="none">
+                                        <path d="M18 0 L58 295 L82 295 L122 0" stroke="#B71C1C" stroke-width="18" stroke-linejoin="round" />
+                                        <path d="M18 0 L58 295 M82 295 L122 0" stroke="#2C1810" stroke-width="3.5" vector-effect="non-scaling-stroke" />
+                                        <rect x="50" y="286" width="40" height="28" rx="5" fill="#A99985" stroke="#2C1810" stroke-width="3.5" />
+                                        <circle cx="70" cy="300" r="4" fill="#2C1810" />
+                                    </svg>
+                                    <div class="liar-entry-pass">
+                                        <div class="liar-pass-header">
+                                            <div class="liar-pass-hole"></div>
+                                            <div class="liar-pass-header-meta">
+                                                <span>INVESTIGATION PASS</span>
+                                                <span id="liar-p1-pass-no">NO.01</span>
+                                            </div>
+                                        </div>
+                                        <div class="liar-pass-body">
+                                            <div class="liar-pass-avatar" id="liar-p1-pass-avatar"></div>
+                                            <div class="liar-pass-identity">
+                                                <strong id="liar-p1-pass-name">수사관</strong>
+                                                <span class="liar-pass-order-stamp" id="liar-p1-pass-order">1번째 발언</span>
+                                            </div>
+                                        </div>
+                                        <div class="liar-pass-stub">
+                                            <div class="liar-pass-ready-row">
+                                                <span id="liar-p1-confirm-count">착석 인원 0 / 0명</span>
+                                                <div class="liar-lamp-group" id="liar-p1-lamp-group"></div>
+                                            </div>
+                                            <button type="button" class="btn-ready-p1" id="liar-p1-confirm-btn">확인 완료 (자리로 이동)</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- [페이즈 2, 3, 4] 8인 수사 테이블 레이어 (공개 정보 중심) -->
+                        <div class="liar-phase-board-layer" id="liar-phase-board-layer" style="display: none;">
+                            <div class="table-dossier-grid" id="liar-table-grid">
+                                <!-- 8인 서류 카드 동적 주입 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 하단 액션 독: [내 진술 입력 바 / 투표 바 / 대기 안내] + [내 기밀 수사 서류철 폴더] -->
+                    <div class="bottom-action-dock" id="liar-bottom-dock">
+                        <!-- 3페이즈 대기 중 안내 바 (서류철 버튼 우측 고정을 위한 자리 유지) -->
+                        <div class="liar-dock-status" id="liar-dock-status" style="display: none;">
+                            <span id="liar-dock-status-text">다른 수사관의 진술을 확인하는 중입니다.</span>
+                        </div>
+
+                        <!-- 3페이즈용 진술 입력창 -->
+                        <div class="my-speech-input-strip" id="liar-p3-input-footer" style="display: none;">
+                            <input type="text" class="speech-input-field" id="liar-speech-input" maxlength="40"
+                                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                placeholder="당신의 차례에 진술을 입력하세요 (최대 40자)...">
+                            <span class="speech-char-counter" id="liar-speech-counter">0 / 40</span>
+                            <button type="button" class="btn-submit-speech" id="liar-speech-submit-btn">진술 제출</button>
+                        </div>
+
+                        <!-- 4페이즈용 하단 투표 확인 바 -->
+                        <div class="liar-p4-vote-footer" id="liar-p4-vote-footer" style="display: none;">
+                            <span>지목한 용의자: <strong style="color: #A8201A; font-size: 15px;"
+                                    id="liar-voted-target-name">선택 안 됨</strong></span>
+                            <button type="button" class="liar-btn-confirm-vote" id="liar-vote-confirm-btn">체포 영장 집행 (투표
+                                완료)</button>
+                        </div>
+
+                        <!-- [독립 분리] 미니 초대 편지 봉투 (꾹 눌러서 초대증 열람) -->
+                        <div class="secret-dossier-folder-trigger" id="secret-folder-trigger" title="꾹 눌러서 초대증 열람">
+                            <svg class="mini-env-flap" viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden="true">
+                                <polygon points="0,0 100,0 50,52" fill="#E6CFA8" />
+                                <polyline points="0,0 50,52 100,0" fill="none" stroke="#2C1810" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                            </svg>
+                            <span class="mini-env-seal" aria-hidden="true">비</span>
+                            <span class="mini-env-hint">꾹 눌러 열람</span>
+                        </div>
+                    </div>
+
+                    <!-- 4. 꾹 누르고 있을 때 화면 중앙에 뜨는 [기밀 초대증] (시작 초대증 100% 동일 UI) -->
+                    <div class="secret-modal-backdrop" id="secret-modal">
+                        <div class="liar-opened-letter confidential-file-sheet">
+                            <div class="liar-letter-inner">
+                                <div class="liar-letter-header">
+                                    <span class="liar-letter-to" id="secret-modal-to">TO. 수사관 귀하</span>
+                                    <span class="liar-letter-stamp">CONFIDENTIAL</span>
+                                </div>
+                                <div class="liar-letter-body">
+                                    <div class="liar-letter-msg" id="secret-modal-body">
+                                        본 사건은 극비 수사 회의입니다.
+                                    </div>
+                                </div>
+                                <div class="liar-letter-footer">
+                                    <span id="secret-modal-bureau">PICKPLAY INVESTIGATION BUREAU · CASE #01</span>
+                                    <span>VERIFIED DOCUMENT</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 라이어 검거 & 최후의 추리 독립 모달 -->
+                    <div id="liar-final-guess-modal" class="liar-final-guess-modal" style="display: none;"></div>
+
+                    <!-- 결과창 전용 독립 오버레이 모달 (보드 DOM 보존) -->
+                    <div id="liar-round-result-modal" class="liar-result-modal-layer" style="display: none;"></div>
+                </div>
+
+                <!-- 라이어 게임 페이즈 전환 대각선 슬라이드 오버레이 (+10도) -->
+                <div class="liar-phase-overlay" id="liar-phase-overlay">
+                    <div class="liar-diag-wrapper">
+                        <div class="liar-diag-rail" id="liar-diag-rail"></div>
+                        <div class="liar-diag-drift" id="liar-diag-drift">
+                            <div class="liar-diag-content" id="liar-diag-content">
+                                <span class="liar-strip-badge" id="liar-strip-badge">PHASE 1</span>
+                                <span class="liar-strip-title" id="liar-strip-title">역할 및 제시어 확인</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <!-- ================= BOMB CONTAINER ================= -->
             <div id="bomb-container" class="hidden-container">
+                <svg class="bomb-lava-backdrop" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice"
+                    aria-hidden="true">
+                    <!-- 끓는 용암 마그마 흐름 & 균열 -->
+                    <path d="M-40,120 Q180,60 360,145 T780,110 T1240,165" fill="none" stroke="#EA580C" stroke-width="18"
+                        stroke-linecap="round" opacity="0.22" />
+                    <path d="M-40,120 Q180,60 360,145 T780,110 T1240,165" fill="none" stroke="#FACC15" stroke-width="4"
+                        stroke-linecap="round" opacity="0.28" />
+                    <path d="M-60,590 Q210,515 440,610 T890,540 T1260,620" fill="none" stroke="#EA580C"
+                        stroke-width="22" stroke-linecap="round" opacity="0.24" />
+                    <path d="M-60,590 Q210,515 440,610 T890,540 T1260,620" fill="none" stroke="#F59E0B" stroke-width="5"
+                        stroke-linecap="round" opacity="0.32" />
+                    <path d="M80,260 Q170,340 90,460" fill="none" stroke="#FF6B2B" stroke-width="10"
+                        stroke-linecap="round" opacity="0.26" />
+                    <path d="M1110,220 Q1010,340 1120,470" fill="none" stroke="#FF6B2B" stroke-width="12"
+                        stroke-linecap="round" opacity="0.26" />
+                </svg>
                 <div id="bomb-scores-display" class="ready-status-display" style="display:none;"></div>
 
                 <div class="setup-area bomb-setup" style="display: none;">
                     <input type="hidden" id="bomb-hearts" value="3">
                     <input type="hidden" id="bomb-sub-mode" value="random">
-                    <input type="hidden" id="bomb-show-timer" value="true">
                     <input type="hidden" id="bomb-timer-range" value="medium">
                     <div class="host-setup-glass">
                         <h3>폭탄 돌리기 게임 설정</h3>
@@ -970,7 +1367,11 @@
                 </div>
 
                 <div class="player-ui bomb-player-ui" style="display: none;">
-                    <!-- 상단 주제 배너 + 도화선 바 + 사용된 단어 스트립 -->
+                    <div id="bomb-eliminated-panel" style="display: none;">
+                        <span class="elim-panel-title">탈락자</span>
+                        <div id="bomb-eliminated-list"></div>
+                    </div>
+                    <!-- 상단 주제 배너 + 사용된 단어 스트립 -->
                     <div id="bomb-top-hud">
                         <div class="bomb-hud-row">
                             <div id="bomb-theme-display">
@@ -978,27 +1379,58 @@
                                 <span id="bomb-theme-value">--</span>
                             </div>
                             <div id="bomb-type-badge" class="bomb-type-badge" style="display: none;"></div>
-                            <div id="bomb-timer-area">
-                                <span id="bomb-timer-text"></span>
-                            </div>
                         </div>
-                        <div id="bomb-fuse-track">
-                            <div id="bomb-fuse-fill" style="width: 100%;">
-                                <div class="fuse-spark-tip"></div>
-                            </div>
-                        </div>
-                        <!-- 상단 도화선 바로 아래 가로형 사용 단어 스트립 -->
+                        <!-- 상단 사용 단어 스트립 -->
                         <div id="bomb-used-words-preview">
                             <span class="used-words-label">사용된 단어</span>
                             <div id="bomb-words-list"></div>
                         </div>
                     </div>
 
-                    <!-- 오픈 원형 경기장 -->
+                    <!-- 오픈 원형 경기장 (끓는 용암 심연 + 중앙 바위 고원 섬) -->
                     <div id="bomb-arena">
+                        <div id="bomb-arena-corpse-fx" aria-hidden="true"></div>
+                        <div class="bomb-rock-plateau" aria-hidden="true">
+                            <svg class="bomb-plateau-svg" viewBox="0 0 900 460" preserveAspectRatio="none">
+                                <!-- 바위 섬 주변 끓는 용암 해자 (마그마 테두리) -->
+                                <ellipse cx="450" cy="248" rx="446" ry="210" fill="#EA580C" opacity="0.45" />
+                                <ellipse cx="450" cy="246" rx="434" ry="202" fill="#F97316" opacity="0.55" />
+                                <ellipse cx="450" cy="244" rx="420" ry="194" fill="#FACC15" opacity="0.42" />
+                                <!-- 3D 바위 절벽 옆면 (두꺼운 현무암 벽) -->
+                                <polygon
+                                    points="36,225 110,120 265,58 450,40 635,58 790,120 864,225 846,320 755,392 595,436 450,446 305,436 145,392 54,320"
+                                    fill="#2E221D" stroke="#140704" stroke-width="6" stroke-linejoin="round" />
+                                <!-- 절벽 옆면 좌/우 암석 명암 분할 -->
+                                <polygon points="36,225 54,320 145,392 305,436 315,388 160,342 74,274" fill="#3D2E28" />
+                                <polygon points="864,225 846,320 755,392 595,436 585,388 740,342 826,274"
+                                    fill="#211612" />
+                                <!-- 바위 고원 윗면 (다각형 현무암 평원) -->
+                                <polygon
+                                    points="36,205 110,98 265,38 450,22 635,38 790,98 864,205 790,308 635,368 450,384 265,368 110,308"
+                                    fill="#5B4941" stroke="#2C1810" stroke-width="6" stroke-linejoin="round" />
+                                <!-- 고원 내측 단차 하이라이트 -->
+                                <polygon
+                                    points="90,205 155,118 290,66 450,52 610,66 745,118 810,205 745,288 610,340 450,354 290,340 155,288"
+                                    fill="#68544B" opacity="0.65" />
+                                <!-- 바위 균열 및 용암 틈새 (외곽 쪽 배치) -->
+                                <polyline points="92,165 138,180 154,212" fill="none" stroke="#2C1810" stroke-width="3"
+                                    stroke-linecap="round" />
+                                <polyline points="785,152 742,174 756,208" fill="none" stroke="#EA580C"
+                                    stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
+                                <polyline points="210,336 250,312 276,326" fill="none" stroke="#2C1810" stroke-width="3"
+                                    stroke-linecap="round" />
+                                <polyline points="670,326 632,308" fill="none" stroke="#EA580C" stroke-width="2.5"
+                                    stroke-linecap="round" opacity="0.65" />
+                                <polyline points="175,356 175,398" fill="none" stroke="#140704" stroke-width="3"
+                                    stroke-linecap="round" />
+                                <polyline points="725,356 725,398" fill="none" stroke="#140704" stroke-width="3"
+                                    stroke-linecap="round" />
+                            </svg>
+                        </div>
                         <!-- 록온 레이저 SVG -->
                         <svg id="target-laser-svg">
-                            <line id="laser-line" x1="50%" y1="50%" x2="50%" y2="50%" stroke="#ef4444" stroke-width="3" stroke-dasharray="6,4" stroke-linecap="round" />
+                            <line id="laser-line" x1="50%" y1="50%" x2="50%" y2="50%" stroke="#ef4444" stroke-width="3"
+                                stroke-dasharray="6,4" stroke-linecap="round" />
                         </svg>
                         <div id="crosshair-lock" class="crosshair-lock"></div>
 
@@ -1015,14 +1447,13 @@
                             <div id="bomb-core-normal-view">
                                 <span id="bomb-core-label" class="bomb-core-label">방금 통과한 단어</span>
                                 <div id="bomb-core-word" class="empty">첫 단어 대기 중</div>
-                                <div id="bomb-core-owner">현재 폭탄: <strong id="bomb-core-owner-name">--</strong></div>
                             </div>
 
-                            <!-- 추첨 중 전용 뷰 (TARGETING 모드) -->
+                            <!-- 추첨 중 전용 뷰 -->
                             <div id="bomb-core-targeting-view" style="display: none;">
-                                <span class="bomb-core-targeting-badge">LOCK-ON</span>
-                                <div class="bomb-core-targeting-title">TARGETING</div>
-                                <div class="bomb-core-targeting-sub">타깃 스캔 중...</div>
+                                <span class="bomb-core-targeting-badge">첫 폭탄</span>
+                                <div class="bomb-core-targeting-title">선공 추첨</div>
+                                <div class="bomb-core-targeting-sub">첫 차례 고르는 중...</div>
                             </div>
 
                             <!-- 폭발 시 인-아레나 브리핑 뷰 -->
@@ -1035,17 +1466,69 @@
                                 <div id="bomb-result-hint-box" style="display: none;"></div>
                             </div>
 
-                            <!-- 슈퍼 폭탄 인트로 대형 브리핑 뷰 -->
+                            <!-- 슈퍼 폭탄 인트로 브리핑 뷰 (중앙 돌 제단 내 안내) -->
                             <div id="bomb-core-super-view" style="display: none;">
-                                <span class="bomb-super-intro-badge">DANGER ROUND</span>
-                                <div class="bomb-super-intro-title">슈퍼 폭탄 가동</div>
-                                <div class="bomb-super-intro-desc">폭발 시 하트 2개 차감</div>
+                                <div class="bomb-super-intro-title">슈퍼 폭탄 라운드</div>
+                                <div class="bomb-super-intro-desc">특별 라운드가 시작됩니다</div>
                             </div>
                         </div>
 
-                        <!-- 이동형 심플 구체 폭탄 -->
+                        <!-- 이동형 2D 벡터 폭탄 (일반: 흑철 폭탄 / 슈퍼: 진홍색 해골 메가 폭탄) -->
                         <div id="bomb-floating-token" style="left: 50%; top: 50%;">
-                            <div class="bomb-sphere"></div>
+                            <div class="bomb-super-aura"></div>
+                            <div class="bomb-sphere">
+                                <svg class="bomb-vector-svg" viewBox="0 0 64 64" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <radialGradient id="bombBodyNormal" cx="35%" cy="32%" r="65%">
+                                            <stop offset="0%" stop-color="#4b5563" />
+                                            <stop offset="55%" stop-color="#1e293b" />
+                                            <stop offset="100%" stop-color="#090d16" />
+                                        </radialGradient>
+                                        <radialGradient id="bombBodySuper" cx="35%" cy="32%" r="65%">
+                                            <stop offset="0%" stop-color="#ef4444" />
+                                            <stop offset="50%" stop-color="#991b1b" />
+                                            <stop offset="100%" stop-color="#2a0404" />
+                                        </radialGradient>
+                                        <radialGradient id="bombBodyDanger" cx="35%" cy="32%" r="65%">
+                                            <stop offset="0%" stop-color="#fef08a" />
+                                            <stop offset="45%" stop-color="#ef4444" />
+                                            <stop offset="100%" stop-color="#7f1d1d" />
+                                        </radialGradient>
+                                    </defs>
+                                    <!-- 휘어진 도화선 줄기 -->
+                                    <path class="bomb-svg-cord" d="M32 16 C33 9, 41 7, 46 11" stroke="#a8a29e"
+                                        stroke-width="3.2" stroke-linecap="round" fill="none" />
+                                    <!-- 도화선 끝 스파크 불꽃 -->
+                                    <g class="bomb-svg-spark">
+                                        <circle cx="47" cy="11" r="6.5" fill="#ef4444" opacity="0.65" />
+                                        <path
+                                            d="M47 3 L48.8 8.8 L54.5 11 L48.8 13.2 L47 19 L45.2 13.2 L39.5 11 L45.2 8.8 Z"
+                                            fill="#fde047" />
+                                        <circle cx="47" cy="11" r="2.5" fill="#ffffff" />
+                                    </g>
+                                    <!-- 금속 심지 캡 (왕관형 칼라) -->
+                                    <path class="bomb-svg-cap" d="M24 19 L26 14 H38 L40 19 Z" fill="#475569"
+                                        stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+                                    <!-- 폭탄 메인 구체 -->
+                                    <circle class="bomb-svg-body" cx="32" cy="38" r="20" fill="url(#bombBodyNormal)"
+                                        stroke="#0f172a" stroke-width="2.8" />
+                                    <!-- 좌상단 입체 광택 하이라이트 -->
+                                    <path class="bomb-svg-shine" d="M20 30 A 13 13 0 0 1 29 23"
+                                        stroke="rgba(255,255,255,0.42)" stroke-width="3" stroke-linecap="round"
+                                        fill="none" />
+                                    <!-- 슈퍼 폭탄 전용 해저드 스컬 각인 (글자 없음) -->
+                                    <g class="bomb-svg-emblem">
+                                        <path
+                                            d="M32 29 C27.5 29 24.5 32 24.5 36 C24.5 38.6 26 40.7 28 41.8 V45 H36 V41.8 C38 40.7 39.5 38.6 39.5 36 C39.5 32 36.5 29 32 29 Z"
+                                            fill="#fef08a" opacity="0.92" />
+                                        <circle cx="29.2" cy="36" r="2" fill="#450a0a" />
+                                        <circle cx="34.8" cy="36" r="2" fill="#450a0a" />
+                                        <rect x="29.8" y="42" width="1.4" height="2.5" fill="#450a0a" />
+                                        <rect x="32.8" y="42" width="1.4" height="2.5" fill="#450a0a" />
+                                    </g>
+                                </svg>
+                            </div>
                         </div>
 
                         <!-- 폭발 이펙트 오버레이 -->
@@ -1059,7 +1542,8 @@
                         <div id="bomb-dock-box">
                             <span id="bomb-turn-chip" class="waiting">대기 중</span>
                             <div id="bomb-input-area">
-                                <input type="text" id="bomb-word-input" placeholder="폭탄이 오면 단어를 입력하세요" autocomplete="off" disabled>
+                                <input type="text" id="bomb-word-input" placeholder="폭탄이 오면 단어를 입력하세요"
+                                    autocomplete="off" disabled>
                             </div>
                             <span id="bomb-input-error-badge"></span>
                         </div>
@@ -1073,21 +1557,12 @@
             <button id="invite-btn" style="display:none"><i class="fas fa-link"></i> 초대 링크 복사</button>
             <div id="chat-section">
                 <div class="chat-header">
-                    <div class="chat-title"><i class="fas fa-comment-dots"></i> 채팅</div>
-                    <div class="chat-header-actions">
-                        <button id="loading-preview-btn" title="로딩 화면 미리보기" onclick="previewLoadingScreen()">
-                            <i class="fas fa-spinner"></i>
-                        </button>
-                        <button id="theme-toggle-btn" title="다크/라이트 모드 전환" onclick="toggleTheme()">
-                            <span id="theme-icon">☀️</span>
-                        </button>
-                    </div>
+                    <div class="chat-title" id="chat-title-text">칠판 낙서장</div>
                 </div>
                 <div id="chat-history" class="chat-history"></div>
                 <form id="chat-form" action="">
-                    <textarea id="chat-input" class="chat-input" autocomplete="off"
-                        placeholder="채팅을 입력하세요..."></textarea>
-                    <button type="submit" class="chat-send-btn"><i class="fas fa-paper-plane"></i></button>
+                    <textarea id="chat-input" class="chat-input" autocomplete="off" placeholder="메시지 입력..."></textarea>
+                    <button type="submit" class="chat-send-btn">적기</button>
                 </form>
             </div>
         </div>
@@ -1117,7 +1592,7 @@
             <!-- 푸터 -->
             <div class="settings-modal-footer">
                 <button id="settings-modal-cancel" class="settings-modal-btn settings-modal-cancel-btn">취소</button>
-                <button id="settings-modal-confirm" class="settings-modal-btn settings-modal-confirm-btn">💾 설정 저장</button>
+                <button id="settings-modal-confirm" class="settings-modal-btn settings-modal-confirm-btn">설정 저장</button>
             </div>
         </div>
     </div>
@@ -1125,6 +1600,11 @@
     <!-- 게임 결과 모달 -->
     <div id="result-modal" class="modal">
         <div class="result-modal-box">
+            <!-- 모달 상단 타이틀 바 (모드별 동적 설정 가능) -->
+            <div class="result-modal-header" id="result-modal-header" style="display: none;">
+                <h2 class="result-modal-title" id="result-modal-title">게임 결과</h2>
+            </div>
+
             <!-- 우측 상단 순위 산정 조건 물음표 버튼 & 팝오버 -->
             <div class="rule-info-wrap">
                 <button class="btn-rule-info" id="btn-rule-info" onclick="toggleRulePopover(event)" title="순위 산정 기준 보기">
@@ -1188,119 +1668,124 @@
         </div>
     </div>
 
-    <!-- 커스텀 확인 모달 -->
-    <div id="confirm-modal" class="modal">
-        <div class="modal-content" style="max-width: 400px; text-align: center; padding: 40px; border-radius: 20px;">
-            <div id="confirm-icon" style="font-size: 3.5rem; margin-bottom: 20px;">❓</div>
-            <h2 id="confirm-message" style="color: #fffffe; margin-bottom: 30px; line-height: 1.5; font-size: 1.25rem;">
-                메시지</h2>
-            <div style="display: flex; gap: 15px; justify-content: center;">
-                <button id="confirm-cancel-btn"
-                    style="flex: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fffffe; font-weight: 600; cursor: pointer; transition: all 0.2s;"
-                    onmouseover="this.style.background='rgba(255,255,255,0.1)'"
-                    onmouseout="this.style.background='transparent'">취소</button>
-                <button id="confirm-ok-btn"
-                    style="flex: 1; padding: 12px; border-radius: 12px; border: none; background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; font-weight: 700; cursor: pointer; box-shadow: 0 4px 15px rgba(231, 76, 60, 0.3); transition: all 0.2s;"
-                    onmouseover="this.style.transform='translateY(-2px)'"
-                    onmouseout="this.style.transform='translateY(0)'">확인</button>
+    <!-- 커스텀 확인 모달 (강퇴 확인 등 - 스타일 C 펠트 모달) -->
+    <div id="confirm-modal" class="modal felt-confirm-modal">
+        <div class="modal-content confirm-modal-card">
+            <h2 id="confirm-message" class="confirm-modal-message">메시지</h2>
+            <div class="confirm-modal-btn-row">
+                <button id="confirm-cancel-btn" class="confirm-btn confirm-cancel">취소</button>
+                <button id="confirm-ok-btn" class="confirm-btn confirm-ok">확인</button>
             </div>
         </div>
     </div>
 
-    <!-- 테마 불러오기 모달 -->
-    <div id="theme-modal" class="modal">
-        <div class="modal-content" style="max-width: 500px; padding: 25px; border-radius: 20px;">
-            <span class="close-modal" style="font-size: 1.5rem; float: right; cursor: pointer; color: rgba(255,255,255,0.5);" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,0.5)'">&times;</span>
-            <h2 style="color: #fffffe; margin-top: 0; margin-bottom: 20px; font-weight: 800; font-size: 1.3rem;">📂 테마 불러오기</h2>
-            
-            <div style="margin-bottom: 20px;">
-                <h3 style="color: #fd79a8; font-size: 0.95rem; margin-bottom: 8px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">추천 기본 테마</h3>
-                <ul id="system-theme-list" class="theme-list" style="list-style: none; padding: 0; margin: 0; max-height: 180px; overflow-y: auto;">
-                    <!-- System themes injected here -->
-                </ul>
+    <!-- 내 캐릭터 꾸미기 모달 (메이플 장비창형 · 스타일 C) -->
+    <div id="custom-showroom-modal" class="modal felt-showroom-modal">
+        <div class="modal-content showroom-modal-card">
+            <div class="showroom-modal-header">
+                <h2 class="showroom-modal-title">내 캐릭터 꾸미기</h2>
+                <button type="button" class="close-modal" id="custom-modal-close-x" title="저장하지 않고 닫기">&times;</button>
             </div>
-            
-            <div>
-                <h3 style="color: #9b59b6; font-size: 0.95rem; margin-bottom: 8px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">내가 저장한 커스텀 테마</h3>
-                <ul id="my-theme-list" class="theme-list" style="list-style: none; padding: 0; margin: 0; max-height: 180px; overflow-y: auto;">
-                    <!-- Custom themes injected here -->
-                </ul>
-            </div>
-        </div>
-    </div>
 
-    <!-- 내 캐릭터 꾸미기 모달 -->
-    <div id="custom-showroom-modal" class="modal">
-        <div class="modal-content showroom-modal-card" style="max-width: 580px; text-align: left; padding: 28px 24px 24px 24px; border-radius: 20px; position: relative;">
-            <span class="close-modal" id="custom-modal-close-x" style="position: absolute; top: 16px; right: 20px; font-size: 1.5rem; cursor: pointer; color: var(--text-dim);">&times;</span>
-            <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--text-main); margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-                <i class="fas fa-paint-brush" style="color: #a29bfe;"></i> 내 캐릭터 꾸미기
-            </h2>
-            
             <div class="showroom-two-col">
-                <!-- 좌측: 대형 캐릭터 실시간 프리뷰 & 완료 버튼 -->
+                <!-- 좌측: 장비 슬롯 + 캐릭터 스테이지 + 4x2 고유 색상 -->
                 <div class="showroom-left-col">
-                    <div class="custom-avatar-stage" id="custom-modal-avatar-stage">
-                        <!-- JS로 buildMascotSvg 렌더링 -->
+                    <div class="showroom-paperdoll">
+                        <div class="equip-slots-col" id="custom-equip-slots">
+                            <!-- JS로 머리/얼굴/목 슬롯 렌더링 -->
+                        </div>
+                        <div class="custom-avatar-stage">
+                            <div class="stage-pedestal"></div>
+                            <div class="stage-mascot-wrap" id="custom-modal-avatar-stage">
+                                <!-- JS로 buildMascotSvg 렌더링 -->
+                            </div>
+                        </div>
                     </div>
-                    <button type="button" id="custom-modal-done-btn" class="btn-showroom-done">
-                        완료
-                    </button>
-                </div>
 
-                <!-- 우측: 색상/소품 탭 및 상세 컨트롤 -->
-                <div class="showroom-right-col">
-                    <!-- 탭 바 (색상 / 소품) -->
-                    <div class="showroom-tab-bar">
-                        <button type="button" class="showroom-tab-btn active" id="tab-btn-color" onclick="window.switchShowroomTab('color')">
-                            색상
-                        </button>
-                        <button type="button" class="showroom-tab-btn" id="tab-btn-costume" onclick="window.switchShowroomTab('costume')">
-                            소품
-                        </button>
-                    </div>
-                    
-                    <!-- 색상 패널 -->
-                    <div id="showroom-panel-color" class="showroom-tab-panel active">
-                        <div class="showroom-section-title">플레이어 고유 색상</div>
+                    <div class="showroom-palette-box">
+                        <div class="showroom-palette-head">
+                            <span>고유 색상</span>
+                            <span id="custom-color-name-label" class="showroom-color-name"></span>
+                        </div>
                         <div class="color-palette-row" id="custom-modal-palette-row">
                             <!-- JS로 8가지 프리셋 렌더링 -->
                         </div>
-                        <div class="showroom-hint-text">
-                            다른 플레이어와 겹치지 않는 고유한 색상을 선택해 나만의 캐릭터를 표현해보세요.
+                    </div>
+
+                    <div class="showroom-util-row">
+                        <button type="button" id="custom-reset-btn" class="btn-showroom-sub">전체 해제</button>
+                        <button type="button" id="custom-random-btn" class="btn-showroom-sub">랜덤 코디</button>
+                    </div>
+                </div>
+
+                <!-- 우측: 부위 필터 + 소품 타일 그리드 + 저장하기 -->
+                <div class="showroom-right-col">
+                    <div class="showroom-tab-bar" id="custom-filter-tabs">
+                        <button type="button" class="showroom-tab-btn active" data-cat="all" onclick="window.setCustomCategoryFilter('all')">전체</button>
+                        <button type="button" class="showroom-tab-btn" data-cat="head" onclick="window.setCustomCategoryFilter('head')">머리</button>
+                        <button type="button" class="showroom-tab-btn" data-cat="face" onclick="window.setCustomCategoryFilter('face')">표정</button>
+                        <button type="button" class="showroom-tab-btn" data-cat="eyes" onclick="window.setCustomCategoryFilter('eyes')">얼굴</button>
+                        <button type="button" class="showroom-tab-btn" data-cat="body" onclick="window.setCustomCategoryFilter('body')">목</button>
+                    </div>
+
+                    <div class="showroom-costume-scroll-area">
+                        <div class="costume-item-grid" id="custom-modal-item-grid">
+                            <!-- JS로 소품 타일 렌더링 -->
                         </div>
                     </div>
 
-                    <!-- 소품 패널 -->
-                    <div id="showroom-panel-costume" class="showroom-tab-panel" style="display: none;">
-                        <div class="showroom-costume-scroll-area">
-                            <div class="showroom-section-title">머리 (모자)</div>
-                            <div class="costume-item-grid" id="custom-modal-costume-grid-head">
-                                <!-- JS로 머리 소품 렌더링 -->
-                            </div>
-
-                            <div class="showroom-section-title" style="margin-top: 10px;">얼굴 / 눈</div>
-                            <div class="costume-item-grid" id="custom-modal-costume-grid-eyes">
-                                <!-- JS로 얼굴 소품 렌더링 -->
-                            </div>
-                        </div>
-                        <div class="showroom-hint-text">
-                            모자와 얼굴 소품은 함께 착용할 수 있습니다.
-                        </div>
+                    <div class="showroom-footer-bar">
+                        <span class="showroom-hint-text">좌측 슬롯 클릭 시 즉시 해제 (X 닫기 시 취소)</span>
+                        <button type="button" id="custom-modal-done-btn" class="btn-showroom-done">저장하기</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- 버전 표기 (화면 우측 하단 고정) -->
+    <span class="app-version-fixed"
+        style="position: fixed; bottom: 12px; right: 16px; user-select: none; pointer-events: none; z-index: 99999;">v26.12.1</span>
+
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/common.js"></script>
-    <script src="/js/soundManager.js"></script>
-    <script src="/js/room.js"></script>
-    <script src="/js/settingsModal.js"></script>
-    <script src="/js/bingo.js"></script>
-    <script src="/js/liar.js"></script>
-    <script src="/js/bomb.js"></script>
+    <script src="/js/common.js?v=26.11.29"></script>
+    <script src="/js/soundManager.js?v=26.11.33"></script>
+    <script src="/js/room.js?v=26.11.81"></script>
+    <script src="/js/settingsModal.js?v=26.11.79"></script>
+    <script src="/js/bingo.js?v=26.11.56"></script>
+    <script src="/js/liar.js?v=26.11.100"></script>
+    <script src="/js/bomb.js?v=26.11.77"></script>
+
+    <div class="mobile-pc-only-overlay" role="dialog" aria-modal="true" aria-labelledby="mobile-pc-title">
+        <div class="mobile-pc-only-card">
+            <span class="mobile-pc-only-badge">PC WEB ONLY</span>
+            <h2 id="mobile-pc-title" class="mobile-pc-only-title">PickPlay는 PC 웹 전용입니다</h2>
+            <p class="mobile-pc-only-desc">
+                현재 모바일 화면은 지원하지 않습니다.<br>
+                아래 주소를 복사해 PC 웹 브라우저에서 접속해 주세요.
+            </p>
+            <div id="mobile-pc-url-box" class="mobile-pc-only-url">https://infognu.ansan.ac.kr:3300</div>
+            <button type="button" id="mobile-pc-copy-btn" class="mobile-pc-only-btn">접속 주소 복사하기</button>
+        </div>
+    </div>
+    <script>
+        (function () {
+            const urlBox = document.getElementById('mobile-pc-url-box');
+            const copyBtn = document.getElementById('mobile-pc-copy-btn');
+            if (urlBox) urlBox.textContent = window.location.href;
+            if (copyBtn) {
+                copyBtn.addEventListener('click', async () => {
+                    try {
+                        await navigator.clipboard.writeText(window.location.href);
+                        copyBtn.textContent = '주소가 복사되었습니다';
+                    } catch (_) {
+                        copyBtn.textContent = '위 주소를 길게 눌러 복사해 주세요';
+                    }
+                    setTimeout(() => { copyBtn.textContent = '접속 주소 복사하기'; }, 2200);
+                });
+            }
+        })();
+    </script>
 </body>
 
 </html>

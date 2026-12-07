@@ -47,6 +47,26 @@ class ThemeModel {
         );
         return result.affectedRows;
     }
+
+    // AI 장애/한도 초과 시 UI 선택용 기본 DB 테마 목록 조회
+    static async getFallbackThemes(limit = 6) {
+        const [rows] = await db.query(
+            "SELECT id, title, words FROM themes WHERE creator = 'System' ORDER BY id ASC LIMIT ?",
+            [Math.max(1, Math.min(12, limit * 2))]
+        );
+        const valid = [];
+        for (const r of rows) {
+            let words = r.words;
+            if (typeof words === 'string') {
+                try { words = JSON.parse(words); } catch { words = []; }
+            }
+            if (Array.isArray(words) && words.length >= 25) {
+                valid.push({ id: r.id, title: r.title, words });
+                if (valid.length >= limit) break;
+            }
+        }
+        return valid;
+    }
 }
 
 module.exports = ThemeModel;

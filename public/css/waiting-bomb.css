@@ -1,0 +1,720 @@
+@layer waiting {
+/* ======================================================================
+   PickPlay 스타일 C: 폭탄 돌리기 화산 고원 대기방 테마 (waiting-bomb.css)
+   컨셉: 끓는 용암 심연 위 바위 고원 · 해저드 경고 바리케이드 & 생존자 인식표
+   스코핑: body.lobby-theme-bomb, body.in-lobby.lobby-theme-bomb, body.stage-waiting.lobby-theme-bomb
+   ====================================================================== */
+
+:root {
+    --bomb-ink: #2C1810;
+    --bomb-abyss: #2B0D07;
+    --bomb-rock: #4F413B;
+    --bomb-rock-dark: #352A25;
+    --bomb-rock-well: #3A2F2A;
+    --bomb-cream: #FFF8EC;
+    --bomb-cream-deep: #EFE1C8;
+    --bomb-lava: #E85A2A;
+    --bomb-lava-dark: #B33B14;
+    --bomb-gold: #E09A19;
+    --bomb-hazard: #EAB308;
+}
+
+/* 1. 메인 레이아웃 2단 그리드 매핑 */
+body.stage-waiting.lobby-theme-bomb #main-wrapper,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #main-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 68rem) 23rem;
+    justify-content: center;
+    grid-template-rows: auto 1fr auto;
+    gap: 1.25rem;
+    align-items: stretch;
+    align-content: center;
+    max-width: min(96vw, 112rem);
+    min-height: calc(100vh - 3rem - 2.5rem);
+    height: calc(100vh - 3rem - 2.5rem);
+    margin: 1.25rem auto;
+    padding: 0 1.25rem 1.5rem;
+    box-sizing: border-box;
+}
+
+/* 전역 용암 배경 */
+body.lobby-theme-bomb {
+    background-color: var(--bomb-abyss);
+    background-image:
+        radial-gradient(circle at 18% 22%, rgba(232, 90, 42, 0.24) 0%, transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(232, 90, 42, 0.2) 0%, transparent 45%),
+        radial-gradient(circle at 50% 50%, #591A0D 0%, #2B0D07 70%, #190704 100%);
+    color: var(--bomb-ink);
+}
+
+/* 빙고 전용 자석 핀/초록 띠 차단 */
+body.lobby-theme-bomb #waiting-stage .player-slot::before,
+body.lobby-theme-bomb #waiting-stage .player-slot::after,
+body.lobby-theme-bomb #waiting-stage .player-count::before,
+body.lobby-theme-bomb #waiting-stage .player-count::after {
+    display: none !important;
+    content: none;
+}
+
+/* 2. 상단 규칙 바 */
+body.stage-waiting.lobby-theme-bomb #waiting-stage .matrix-header,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .matrix-header,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bomb #waiting-stage .matrix-header,
+body.lobby-theme-bomb #waiting-stage .matrix-header {
+    grid-column: 1;
+    grid-row: 1;
+    background: var(--bomb-rock);
+    border: 3.5px solid var(--bomb-ink);
+    border-radius: 12px;
+    box-shadow: 0 4px 0 #140704;
+    padding: 0.65rem 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+body.lobby-theme-bomb #waiting-stage .matrix-header #waiting-game-title {
+    color: #FDE68A;
+    font-weight: 900;
+    font-size: 1.18rem;
+    letter-spacing: -0.01em;
+    text-shadow: 0 2px 0 #140704;
+}
+
+/* 불필요한 하얀 네모 래퍼 완전 제거 */
+body.in-lobby.lobby-theme-bomb #integrated-preview-container,
+body.lobby-theme-bomb #waiting-stage .preview-mini-card-top,
+body.lobby-theme-bomb #waiting-stage #integrated-preview-container {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+/* 생존 규칙 경고 표지판 (모서리 삐져나옴 없는 깔끔한 노란 표지판) */
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-survival-preview-box,
+body.lobby-theme-bomb #waiting-stage .bomb-survival-preview-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    background: #FACC15;
+    border: 2.5px solid var(--bomb-ink);
+    outline: none;
+    border-radius: 8px;
+    padding: 0.34rem 0.8rem 0.34rem 0.5rem;
+    box-shadow: 0 3px 0 #140704;
+    flex-wrap: wrap;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-sign-tri,
+body.lobby-theme-bomb #waiting-stage .bomb-sign-tri {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    background: var(--bomb-ink);
+    color: #FACC15;
+    font-size: 0.82rem;
+    font-weight: 900;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-preview-title,
+body.lobby-theme-bomb #waiting-stage .bomb-preview-title {
+    background: transparent;
+    color: var(--bomb-ink);
+    border: none;
+    border-right: 2px solid rgba(44, 24, 16, 0.3);
+    border-radius: 0;
+    padding: 0 0.55rem 0 0;
+    font-size: 0.82rem;
+    font-weight: 900;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-preview-item,
+body.lobby-theme-bomb #waiting-stage .bomb-preview-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-preview-item .bp-label,
+body.lobby-theme-bomb #waiting-stage .bomb-preview-item .bp-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #5C3A21;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-preview-item .bp-val,
+body.lobby-theme-bomb #waiting-stage .bomb-preview-item .bp-val {
+    font-size: 0.84rem;
+    font-weight: 900;
+    color: var(--bomb-ink);
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-survival-preview-box .bp-sep,
+body.lobby-theme-bomb #waiting-stage .bomb-survival-preview-box .bp-sep {
+    font-size: 0.85rem;
+    font-weight: 900;
+    color: rgba(44, 24, 16, 0.45);
+    padding: 0 0.05rem;
+}
+
+/* 3. 중앙 플레이어 슬롯 보드 (상단 해저드 바리케이드 띠 + 바위 고원 돌색) */
+body.stage-waiting.lobby-theme-bomb #waiting-stage .lobby-players-panel,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .lobby-players-panel,
+body.lobby-theme-bomb #waiting-stage .lobby-players-panel {
+    grid-column: 1;
+    grid-row: 2;
+    background: var(--bomb-rock);
+    border: 4px solid var(--bomb-ink);
+    border-radius: 14px;
+    box-shadow: 0 7px 0 #140704, inset 0 0 0 5px rgba(255, 248, 236, 0.05);
+    padding: 1.15rem 1.15rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+body.lobby-theme-bomb #waiting-stage .lobby-players-panel::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 9px;
+    background: repeating-linear-gradient(-45deg, var(--bomb-hazard) 0 11px, var(--bomb-ink) 11px 22px);
+    border-bottom: 2px solid var(--bomb-ink);
+}
+
+body.lobby-theme-bomb #waiting-stage .lobby-players-panel > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--bomb-cream);
+    margin-top: 2px;
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+body.lobby-theme-bomb #waiting-stage .lobby-players-panel .panel-header-title,
+body.lobby-theme-bomb #waiting-stage .lobby-players-panel .panel-header > span:first-child {
+    color: #FBD38D;
+    font-weight: 900;
+    border-left: 4px solid var(--bomb-lava);
+    border-bottom: none;
+    padding-left: 8px;
+    padding-bottom: 0;
+}
+
+body.lobby-theme-bomb #waiting-stage .lobby-players-panel .player-count {
+    background: var(--bomb-rock-dark);
+    color: var(--bomb-cream);
+    border: 2px solid var(--bomb-ink);
+    border-radius: 7px;
+    padding: 2px 10px;
+    font-weight: 900;
+}
+
+body.stage-waiting.lobby-theme-bomb #waiting-stage .player-matrix,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .player-matrix,
+body.lobby-theme-bomb #waiting-stage .player-matrix {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0.85rem;
+    align-items: center;
+}
+
+/* 폭탄 전용 절벽 발판 생존자 카드 (상단 화산 열기 배경 + 하단 바위 절벽 발판) */
+body.stage-waiting.lobby-theme-bomb #waiting-stage .player-slot,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .player-slot,
+body.lobby-theme-bomb #waiting-stage .player-slot {
+    width: 100%;
+    max-height: 100%;
+    aspect-ratio: 4 / 5;
+    justify-self: center;
+    background: transparent;
+    border: none;
+    border-radius: 12px;
+    box-shadow: none;
+    color: var(--bomb-cream);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+    position: relative;
+    overflow: visible;
+}
+
+body.lobby-theme-bomb #waiting-stage .player-slot.is-me {
+    border: none;
+    box-shadow: none;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .player-slot.is-me .bomb-slot-name,
+body.lobby-theme-bomb #waiting-stage .player-slot.is-me .bomb-slot-name {
+    color: var(--bomb-gold);
+}
+
+/* 꾸미기 / 강퇴 버튼: 타 대기방과 동일하게 슬롯 우상단에 고정 (호버 영역은 슬롯 전체) */
+body.in-lobby.lobby-theme-bomb #waiting-stage .player-slot .slot-edit-token,
+body.lobby-theme-bomb #waiting-stage .player-slot .slot-edit-token {
+    top: 2%;
+    bottom: auto;
+    right: 2%;
+    background: var(--bomb-cream);
+    color: var(--bomb-ink);
+    border: 2px solid var(--bomb-ink);
+    border-radius: 6px;
+    box-shadow: 0 2px 0 #140704;
+    font-weight: 900;
+    z-index: 4;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .player-slot .slot-kick-btn,
+body.lobby-theme-bomb #waiting-stage .player-slot .slot-kick-btn {
+    top: 2%;
+    bottom: auto;
+    right: 2%;
+    border: 2px solid var(--bomb-ink);
+    box-shadow: 0 2px 0 #140704;
+    z-index: 4;
+}
+
+body.lobby-theme-bomb .bomb-cliff-sky {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-top: 2%;
+    position: relative;
+    z-index: 2;
+}
+
+body.lobby-theme-bomb .bomb-survivor-stage {
+    width: 66%;
+    aspect-ratio: 1 / 1;
+    margin-bottom: -22%;
+    display: grid;
+    place-items: center;
+    z-index: 2;
+}
+
+body.lobby-theme-bomb .bomb-survivor-stage svg {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 3px 0 rgba(20, 7, 4, 0.55));
+}
+
+/* 하단 바위 기둥 발판 (SVG 다면체 암석 + 닉네임/상태) */
+body.lobby-theme-bomb .bomb-cliff-ledge {
+    width: 100%;
+    aspect-ratio: 220 / 116;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18% 10% 8%;
+    flex-shrink: 0;
+    z-index: 1;
+}
+
+body.lobby-theme-bomb .bomb-pillar-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+body.lobby-theme-bomb .bomb-ledge-info {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .player-slot .bomb-slot-name,
+body.lobby-theme-bomb #waiting-stage .player-slot .bomb-slot-name {
+    font-size: 0.88rem;
+    font-weight: 900;
+    color: var(--bomb-cream);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    text-shadow: 0 2px 0 #140704;
+}
+
+body.lobby-theme-bomb .bomb-status-badge {
+    font-size: 0.7rem;
+    font-weight: 900;
+    padding: 2px 10px;
+    border-radius: 5px;
+    border: 1.5px solid var(--bomb-ink);
+}
+
+body.lobby-theme-bomb .bomb-status-badge.host {
+    background: var(--bomb-gold);
+    color: var(--bomb-ink);
+}
+
+body.lobby-theme-bomb .bomb-status-badge.ready {
+    background: var(--bomb-lava);
+    color: #FFFFFF;
+}
+
+body.lobby-theme-bomb .bomb-status-badge.waiting {
+    background: var(--bomb-cream-deep);
+    color: #6B5344;
+}
+
+/* 빈 자리 (바위+캐릭터 하단 기준선에 맞춘 점선 박스 · 초대 클릭 가능) */
+body.stage-waiting.lobby-theme-bomb #waiting-stage .player-slot.empty,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .player-slot.empty,
+body.lobby-theme-bomb #waiting-stage .player-slot.empty {
+    align-self: end;
+    height: 76%;
+    aspect-ratio: auto;
+    background: rgba(255, 248, 236, 0.06);
+    border: 2.5px dashed rgba(255, 248, 236, 0.3);
+    box-shadow: none;
+    justify-content: center;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-empty-slot,
+body.lobby-theme-bomb #waiting-stage .bomb-empty-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--bomb-cream);
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: default;
+    width: 100%;
+    height: 100%;
+}
+
+body.in-lobby.lobby-theme-bomb #waiting-stage .bomb-empty-slot span,
+body.lobby-theme-bomb #waiting-stage .bomb-empty-slot span {
+    color: var(--bomb-cream);
+    opacity: 0.8;
+}
+
+/* 4. 하단 컨트롤 패널 (안내 문구 삭제 · 우측 버튼 정렬) */
+body.stage-waiting.lobby-theme-bomb #waiting-stage .controls-panel,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .controls-panel,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bomb #waiting-stage .controls-panel,
+body.lobby-theme-bomb #waiting-stage .controls-panel {
+    grid-column: 1;
+    grid-row: 3;
+    background: var(--bomb-rock);
+    border: 3.5px solid var(--bomb-ink);
+    border-radius: 12px;
+    box-shadow: 0 4px 0 #140704;
+    padding: 0.65rem 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+body.lobby-theme-bomb #waiting-stage .controls-panel .btn-settings {
+    background: var(--bomb-cream-deep);
+    color: var(--bomb-ink);
+    border: 2.5px solid var(--bomb-ink);
+    border-radius: 9px;
+    box-shadow: 0 3px 0 var(--bomb-rock-dark);
+    font-weight: 900;
+}
+
+body.lobby-theme-bomb #waiting-stage .controls-panel .btn-return {
+    background: var(--bomb-rock-dark);
+    color: var(--bomb-cream);
+    border: 2.5px solid var(--bomb-ink);
+    border-radius: 9px;
+    box-shadow: 0 3px 0 #140704;
+    font-weight: 900;
+}
+
+body.lobby-theme-bomb #waiting-stage .controls-panel .btn-start,
+body.lobby-theme-bomb #waiting-stage .controls-panel .btn-start.is-disabled {
+    background: var(--bomb-lava);
+    color: #FFFFFF;
+    border: 2.5px solid var(--bomb-ink);
+    border-radius: 9px;
+    box-shadow: 0 4px 0 #140704;
+    font-weight: 900;
+}
+
+/* 5. 우측 사이드바 채팅 */
+body.stage-waiting.lobby-theme-bomb #right-sidebar,
+body.in-lobby.lobby-theme-bomb:has(#waiting-stage:not([style*="display: none"])) #right-sidebar {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: 100%;
+    height: 100%;
+    background: var(--bomb-rock);
+    border: 3.5px solid var(--bomb-ink);
+    border-radius: 14px;
+    box-shadow: 0 7px 0 #140704;
+    padding: 0.85rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+}
+
+body.lobby-theme-bomb #chat-section {
+    background: transparent;
+    border: none;
+    outline: none;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+body.lobby-theme-bomb #right-sidebar .chat-header {
+    background: var(--bomb-rock-dark);
+    border: none;
+    border-bottom: 2px solid var(--bomb-ink);
+    border-radius: 8px 8px 0 0;
+    padding: 0.6rem 0.8rem;
+    flex-shrink: 0;
+}
+
+body.lobby-theme-bomb #right-sidebar .chat-title {
+    color: #FBD38D;
+    font-weight: 900;
+    font-size: 0.95rem;
+    text-shadow: none;
+}
+
+body.lobby-theme-bomb #chat-history {
+    background: var(--bomb-rock-well);
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 0 0 8px 8px;
+    padding: 0.6rem;
+    color: var(--bomb-cream);
+}
+
+body.lobby-theme-bomb #chat-history .chat-name {
+    color: #FBD38D;
+    font-weight: 800;
+}
+
+body.lobby-theme-bomb #chat-history .chat-text {
+    color: var(--bomb-cream);
+}
+
+body.lobby-theme-bomb #chat-history .system-msg {
+    background: var(--bomb-rock-dark);
+    color: var(--bomb-cream-deep);
+    border: 1.5px solid var(--bomb-ink);
+    border-radius: 7px;
+}
+
+body.lobby-theme-bomb #chat-form {
+    display: flex;
+    gap: 0.45rem;
+    align-items: stretch;
+    margin-top: 0.6rem;
+    height: 2.65rem;
+    box-sizing: border-box;
+}
+
+body.lobby-theme-bomb #chat-input {
+    background: var(--bomb-cream);
+    color: var(--bomb-ink);
+    border: 2px solid var(--bomb-ink);
+    border-radius: 8px;
+    height: 100%;
+    padding: 0 0.85rem;
+    line-height: calc(2.65rem - 4px);
+    box-sizing: border-box;
+}
+
+body.lobby-theme-bomb #chat-input::placeholder {
+    line-height: calc(2.65rem - 4px);
+}
+
+body.lobby-theme-bomb .chat-send-btn {
+    background: var(--bomb-lava);
+    color: #FFFFFF;
+    border: 2px solid var(--bomb-ink);
+    border-radius: 8px;
+    box-shadow: 0 3px 0 #140704;
+    font-weight: 900;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+/* ======================================================================
+   6. 폭탄 돌리기 대기방 입·퇴장 연출 (transform/opacity 전용)
+   ====================================================================== */
+@keyframes bombPillarRise {
+    0% {
+        opacity: 0;
+        transform: translateY(72%) scaleY(0.75);
+    }
+    70% {
+        opacity: 1;
+        transform: translateY(-5%) scaleY(1.03);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scaleY(1);
+    }
+}
+
+@keyframes bombMascotDrop {
+    0% {
+        opacity: 0;
+        transform: translateY(-95%) scale(0.92);
+    }
+    65% {
+        opacity: 1;
+        transform: translateY(6%) scaleX(1.08) scaleY(0.9);
+    }
+    85% {
+        transform: translateY(-3%) scaleX(0.98) scaleY(1.02);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes bombInfoFadeIn {
+    0% {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes bombPillarDropFirst {
+    0% {
+        opacity: 1;
+        transform: translateY(0) rotate(0deg);
+    }
+    18% {
+        opacity: 1;
+        transform: translateY(2%) rotate(-2deg);
+    }
+    32% {
+        opacity: 1;
+        transform: translateY(4%) rotate(2deg);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(115%) rotate(0deg);
+    }
+}
+
+@keyframes bombMascotFallAfter {
+    0% {
+        opacity: 1;
+        transform: translateY(0) rotate(0deg);
+    }
+    24% {
+        opacity: 1;
+        transform: translateY(-10%) rotate(-3deg);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(145%) rotate(10deg);
+    }
+}
+
+body.lobby-theme-bomb .player-slot.bomb-enter-anim {
+    overflow: hidden;
+}
+
+body.lobby-theme-bomb .player-slot.bomb-enter-anim .bomb-cliff-ledge {
+    animation: bombPillarRise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--bomb-enter-delay, 0ms);
+}
+
+body.lobby-theme-bomb .player-slot.bomb-enter-anim .bomb-survivor-stage {
+    animation: bombMascotDrop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--bomb-enter-delay, 0ms) + 340ms);
+}
+
+body.lobby-theme-bomb .player-slot.bomb-enter-anim .bomb-ledge-info {
+    animation: bombInfoFadeIn 200ms ease-out both;
+    animation-delay: calc(var(--bomb-enter-delay, 0ms) + 660ms);
+}
+
+body.lobby-theme-bomb .player-slot.bomb-exit-anim {
+    overflow: hidden;
+    pointer-events: none;
+}
+
+body.lobby-theme-bomb .player-slot.bomb-exit-anim .bomb-cliff-ledge {
+    animation: bombPillarDropFirst 360ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+body.lobby-theme-bomb .player-slot.bomb-exit-anim .bomb-survivor-stage {
+    animation: bombMascotFallAfter 440ms cubic-bezier(0.55, 0, 1, 0.45) both;
+    animation-delay: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.lobby-theme-bomb .player-slot.bomb-enter-anim *,
+    body.lobby-theme-bomb .player-slot.bomb-exit-anim * {
+        animation: none;
+    }
+}
+
+/* 폭탄 돌리기 화산 고원 테마 방 코드 & 복사 버튼 */
+body.lobby-theme-bomb #waiting-stage .waiting-room-code-wrap {
+    background: var(--bomb-rock-well);
+    border: 2px solid var(--bomb-ink);
+    border-radius: 6px;
+    box-shadow: 0 2px 0 #140704;
+}
+
+body.lobby-theme-bomb #waiting-stage .waiting-code-label {
+    color: var(--bomb-cream-deep);
+}
+
+body.lobby-theme-bomb #waiting-stage .waiting-code-val {
+    color: var(--bomb-cream);
+}
+
+body.lobby-theme-bomb #waiting-stage .waiting-code-copy-btn {
+    background: var(--bomb-gold);
+    color: var(--bomb-ink);
+    border: 1.5px solid var(--bomb-ink);
+    box-shadow: 0 1.5px 0 var(--bomb-ink);
+}
+
+}

@@ -12,8 +12,27 @@ const nicknameModal = document.getElementById('nickname-modal');
 const nicknameInput = document.getElementById('nickname-input-modal');
 const joinGameBtn = document.getElementById('join-game-btn');
 
+function sanitizeNicknameClient(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw
+        .normalize('NFC')
+        .replace(/\p{M}/gu, '')
+        .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202F\u2060-\u206F\uFEFF]/g, '')
+        .replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9_\-\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .substring(0, 10)
+        .trim();
+}
+window.sanitizeNickname = sanitizeNicknameClient;
+
 // localStorage에서 닉네임/색상 복원 (index.html에서 설정)
-let myName = localStorage.getItem('pp_nickname') || '';
+let myName = sanitizeNicknameClient(localStorage.getItem('pp_nickname') || '');
+if (myName) {
+    localStorage.setItem('pp_nickname', myName);
+} else {
+    localStorage.removeItem('pp_nickname');
+}
 let myColor = localStorage.getItem('pp_color') || '#FC944D';
 
 // 고유 클라이언트 ID 발급 (같은 기기/브라우저 식별용)
@@ -25,10 +44,23 @@ if (!myClientId) {
 
 let isInitialJoined = false;
 
+const LEGACY_CLIENT_COLORS = {
+    '#55B4E0': '#3B82F6',
+    '#50C9A0': '#22C55E',
+    '#4ADE80': '#22C55E',
+    '#A78BFA': '#8B5CF6',
+    '#F472B6': '#EC4899',
+    '#F87171': '#EF4444',
+    '#FBBF24': '#FACC15'
+};
+
 function initConnection() {
+    myName = sanitizeNicknameClient(localStorage.getItem('pp_nickname') || myName);
     if (!myName) return;
-    myName = localStorage.getItem('pp_nickname') || myName;
-    myColor = localStorage.getItem('pp_color') || myColor;
+    localStorage.setItem('pp_nickname', myName);
+    const storedColor = (localStorage.getItem('pp_color') || myColor).toUpperCase();
+    myColor = LEGACY_CLIENT_COLORS[storedColor] || storedColor;
+    localStorage.setItem('pp_color', myColor);
     let myCostume = [];
     try {
         myCostume = JSON.parse(localStorage.getItem('pp_costume') || '[]');
@@ -48,11 +80,44 @@ function initConnection() {
     });
 }
 
+// 모든 하위 스크립트(room.js, bingo.js, liar.js, bomb.js)의 소켓 리스너 등록이 완료된 뒤 join room이 전송되도록 보장
+// Chrome 주소창(Omnibox) 사전 렌더링(prerendering) 중에는 실제 엔터 입력 전까지 방 입장 차단
+let _domListenerBound = false;
+let _prerenderListenerBound = false;
+function scheduleInitConnection() {
+    if (document.prerendering) {
+        if (!_prerenderListenerBound) {
+            _prerenderListenerBound = true;
+            document.addEventListener('prerenderingchange', () => {
+                _prerenderListenerBound = false;
+                scheduleInitConnection();
+            }, { once: true });
+        }
+        return;
+    }
+    if (document.readyState === 'loading') {
+        if (_domListenerBound) return;
+        _domListenerBound = true;
+        document.addEventListener('DOMContentLoaded', () => {
+            _domListenerBound = false;
+            if (socket.connected) {
+                isInitialJoined = true;
+                initConnection();
+            }
+        }, { once: true });
+    } else if (socket.connected) {
+        isInitialJoined = true;
+        initConnection();
+    }
+}
+
 // 소켓 최초 연결 및 연결 끊김 후 재연결 시 자동으로 방 재입장 수행
 socket.on('connect', () => {
-    isInitialJoined = true;
-    initConnection();
+    scheduleInitConnection();
 });
+if (socket.connected) {
+    scheduleInitConnection();
+}
 
 if (!myName) {
     // 닉네임 미설정 시 → index.html로 리다이렉트 (현재 경로를 redirect 파라미터로 전달)
@@ -61,8 +126,7 @@ if (!myName) {
 } else {
     if (nicknameModal) nicknameModal.style.display = 'none';
     if (socket.connected && !isInitialJoined) {
-        isInitialJoined = true;
-        initConnection();
+        scheduleInitConnection();
     }
 }
 // ---------------------------------
@@ -131,7 +195,13 @@ if (inviteBtn) {
 if (chatForm) {
     chatForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (chatInput.value.trim()) {
+        const trimmed = chatInput.value.trim();
+        if (trimmed) {
+            if (trimmed.toLowerCase() === '/clear') {
+                if (chatHistory) chatHistory.innerHTML = '';
+                chatInput.value = '';
+                return;
+            }
             socket.emit('chat message', { sender: myName, message: chatInput.value });
             chatInput.value = '';
         }
@@ -145,13 +215,27 @@ if (chatForm) {
     });
 }
 
+// HTML 특수문자 XSS 이스케이프 유틸리티
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+window.escapeHtml = escapeHtml;
+
 function addChatMessage(sender, message) {
     if (!chatHistory) return;
     const msgDiv = document.createElement('div');
     msgDiv.className = 'chat-msg';
     const now = new Date();
     const timeStr = `[${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}]`;
-    msgDiv.innerHTML = `<span class="chat-time">${timeStr}</span><span class="chat-name">${sender}</span><span class="chat-text">${message}</span>`;
+    const safeSender = escapeHtml(sender);
+    const safeMsg = escapeHtml(message);
+    msgDiv.innerHTML = `<span class="chat-time">${timeStr}</span><span class="chat-name">${safeSender}</span><span class="chat-text">${safeMsg}</span>`;
     chatHistory.appendChild(msgDiv);
     chatHistory.scrollTop = chatHistory.scrollHeight;
 }
@@ -188,7 +272,7 @@ function showToast(message, type = 'info') {
     const showIcon = type !== 'none';
     toast.innerHTML = `
         <i class="fas ${iconClass} toast-icon ${showIcon ? '' : 'hidden'}"></i>
-        <span style="flex:1; text-align: ${showIcon ? 'left' : 'center'}">${message}</span>
+        <span style="flex:1; text-align: ${showIcon ? 'left' : 'center'}">${escapeHtml(message)}</span>
         <div class="toast-progress"></div>
     `;
 
@@ -206,15 +290,6 @@ function showToast(message, type = 'info') {
 socket.on('chat message', (data) => addChatMessage(data.sender, data.message));
 socket.on('system message', (msg) => {
     addSystemMessage(msg);
-    // 중요한 시스템 메시지는 토스트로도 띄움
-    if (msg.includes('!') || msg.includes('최소') || msg.includes('종료') || msg.includes('승리')) {
-        let type = 'info';
-        if (msg.includes('!')) type = 'warning';
-        if (msg.includes('최소')) type = 'error';
-        if (msg.includes('승리')) type = 'success';
-        
-        showToast(msg, type);
-    }
 });
 
 window.showConfirm = function(message, callback) {
@@ -282,9 +357,6 @@ window.createKickButton = function(user, amIHost, mySocketId, condition) {
  * @returns {string} 배지 HTML 스트링 또는 빈 값
  */
 window.getUserBadgeHtml = function (user) {
-    if (user.confirmedResult === false) {
-        return ` <span style="font-size: 0.72rem; color: #f1c40f; background: rgba(241, 196, 15, 0.12); border: 1px solid rgba(241, 196, 15, 0.25); padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: normal; white-space: nowrap;">결과 확인 중</span>`;
-    }
     return '';
 };
 
@@ -312,9 +384,29 @@ window.showGameResultModal = function(options) {
     const tabBar = document.getElementById('result-tab-bar');
     const panelHistory = document.getElementById('panel-history');
     const closeBtn = document.getElementById('close-result-btn');
+    const modalHeader = document.getElementById('result-modal-header');
+    const modalTitle = document.getElementById('result-modal-title');
+
+    // 모드별 커스텀 타이틀 지원
+    if (options.customTitle && modalHeader && modalTitle) {
+        modalTitle.textContent = options.customTitle;
+        modalHeader.style.display = 'block';
+    } else if (modalHeader) {
+        modalHeader.style.display = 'none';
+    }
+
+    // 모드별 모달 전용 클래스 부착 (예: modal-mode-bingo)
+    modal.className = 'modal';
+    if (options.mode) {
+        modal.classList.add(`modal-mode-${options.mode}`);
+    }
 
     // 1. 우승자 쇼케이스
     const winner = options.winner || { name: '알 수 없음', color: '#FC944D' };
+    const winnerLabelEl = modal.querySelector('.winner-label');
+    if (winnerLabelEl) {
+        winnerLabelEl.textContent = (winner.isDraw || winner.name === '무승부') ? '결과' : (options.winnerLabel || '우승');
+    }
     if (winnerNameEl) winnerNameEl.textContent = winner.name || '-';
     if (winnerAvatarBox && window.buildMascotSvg) {
         winnerAvatarBox.innerHTML = window.buildMascotSvg(winner.color || '#FC944D', winner.costume || []);
@@ -342,13 +434,13 @@ window.showGameResultModal = function(options) {
         panelHistory.innerHTML = options.history.map(h => `
             <div class="history-card">
                 <div class="history-card-header">
-                    <span class="history-round-badge">${h.round}</span>
-                    <span class="history-result-tag ${h.tagClass || ''}">${h.tag}</span>
+                    <span class="history-round-badge">${escapeHtml(h.round)}</span>
+                    <span class="history-result-tag ${escapeHtml(h.tagClass || '')}">${escapeHtml(h.tag)}</span>
                 </div>
                 <div class="history-card-body">
-                    <span class="history-topic-pill">${h.topic}</span>
+                    <span class="history-topic-pill">${escapeHtml(h.topic)}</span>
                 </div>
-                <div class="history-desc">${h.desc}</div>
+                <div class="history-desc">${escapeHtml(h.desc)}</div>
             </div>
         `).join('');
     }
@@ -359,13 +451,14 @@ window.showGameResultModal = function(options) {
     // 5. 스코어보드 렌더링
     if (statsBody && options.stats) {
         statsBody.innerHTML = options.stats.map((p, index) => {
-            const rank = index + 1;
+            const rank = p.rank !== undefined ? p.rank : (index + 1);
             const rankClass = rank === 1 ? 'rank-gold' : rank === 2 ? 'rank-silver' : rank === 3 ? 'rank-bronze' : 'rank-default';
-            const isWinner = p.isWinner || (winner && p.name === winner.name);
+            const isWinner = p.isWinner !== undefined ? p.isWinner : (winner && p.name === winner.name);
             const isMe = p.id === (window.socket && window.socket.id) || p.name === window.myName;
             const pColor = p.color || '#FC944D';
             const miniSvg = window.buildMascotSvg ? window.buildMascotSvg(pColor, p.costume || []) : '';
 
+            const pNameSafe = escapeHtml(p.name);
             return `
                 <tr class="${isWinner ? 'row-winner' : ''}">
                     <td class="rank-cell"><span class="rank-badge ${rankClass}">${rank}</span></td>
@@ -375,7 +468,7 @@ window.showGameResultModal = function(options) {
                                 ${miniSvg}
                             </div>
                             <div class="player-info-text">
-                                <span class="player-name-text" title="${p.name}">${p.name}</span>
+                                <span class="player-name-text" title="${pNameSafe}">${pNameSafe}</span>
                                 ${isMe ? '<span class="badge-me">(나)</span>' : ''}
                             </div>
                         </div>
@@ -387,8 +480,9 @@ window.showGameResultModal = function(options) {
         }).join('');
     }
 
-    // 6. 확인 버튼 클릭 핸들러
+    // 6. 확인 버튼 클릭 핸들러 (3종 게임 공통 대기실 복귀 라벨 통일)
     if (closeBtn) {
+        closeBtn.textContent = options.confirmText || '대기실로 돌아가기';
         closeBtn.onclick = () => {
             modal.style.display = 'none';
             if (options.onConfirm) options.onConfirm();

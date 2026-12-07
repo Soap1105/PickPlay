@@ -4,11 +4,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PickPlay - 닉네임 설정</title>
-    <meta name="description" content="PickPlay 닉네임 및 아이콘 설정">
+    <link rel="icon" type="image/svg+xml" href="/images/Pick_mascot_layered_final.svg">
+    <title>PickPlay - 실시간 멀티 파티게임</title>
+    <meta name="description" content="링크 하나로 바로 모여 즐기는 빙고 · 라이어 · 폭탄 돌리기">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PickPlay">
+    <meta property="og:title" content="PickPlay - 실시간 멀티 파티게임">
+    <meta property="og:description" content="링크 하나로 바로 모여 즐기는 빙고 · 라이어 · 폭탄 돌리기">
+    <meta property="og:image" content="/images/og_pickplay.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="PickPlay - 실시간 멀티 파티게임">
+    <meta name="twitter:description" content="링크 하나로 바로 모여 즐기는 빙고 · 라이어 · 폭탄 돌리기">
+    <meta name="twitter:image" content="/images/og_pickplay.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         *,
@@ -19,470 +30,544 @@
             padding: 0;
         }
 
-        /* 라이트 모드 (기본) */
+        /* 스타일 C: 펠트 타일 & 모던 보드게임 디자인 시스템 단일 테마 */
         :root {
-            --accent: #6c63ff;
-            --accent2: #ff6584;
-            --bg: #cbdceb;
-            --card-bg: rgba(240, 245, 250, 0.75);
-            --card-border: rgba(45, 75, 105, 0.2);
-            --text: #081521;
-            --sub: rgba(8, 21, 33, 0.5);
-            --input-bg: rgba(45, 75, 105, 0.08);
-            --input-border: rgba(45, 75, 105, 0.18);
-            --input-text: #081521;
-            --input-placeholder: rgba(8, 21, 33, 0.35);
-            --arrow-bg: rgba(45, 75, 105, 0.1);
-            --arrow-border: rgba(45, 75, 105, 0.2);
-            --mascot-bg: rgba(45, 75, 105, 0.06);
-            --mascot-border: rgba(45, 75, 105, 0.15);
-            --swatch-border: rgba(45, 75, 105, 0.18);
-            --shadow: 0 28px 80px rgba(13, 30, 45, 0.12);
+            --ink: #4A1715;
+            --felt: #2F6B57;
+            --tile: #F7F1E1;
+            --tile-card: #FFFDF6;
+            --cream: #FAF6ED;
+            --coral: #E76F51;
+            --gold: #E9C46A;
+            --teal: #50C9A0;
+            --border-main: 3px solid var(--ink);
+            --shadow-solid: 0 8px 0 var(--ink);
         }
 
-        /* 다크 모드 */
-        body.dark-mode {
-            --bg: #0f0e17;
-            --card-bg: rgba(255, 255, 255, 0.04);
-            --card-border: rgba(255, 255, 255, 0.1);
-            --text: #fffffe;
-            --sub: rgba(255, 255, 255, 0.45);
-            --input-bg: rgba(255, 255, 255, 0.07);
-            --input-border: rgba(255, 255, 255, 0.12);
-            --input-text: #fffffe;
-            --input-placeholder: rgba(255, 255, 255, 0.28);
-            --arrow-bg: rgba(255, 255, 255, 0.07);
-            --arrow-border: rgba(255, 255, 255, 0.14);
-            --mascot-bg: rgba(255, 255, 255, 0.04);
-            --mascot-border: rgba(255, 255, 255, 0.12);
-            --swatch-border: rgba(255, 255, 255, 0.18);
-            --shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+        html {
+            font-size: clamp(14px, 0.9vw, 18px);
         }
 
         body {
             min-height: 100vh;
-            background: var(--bg);
-            font-family: 'Outfit', sans-serif;
+            background-color: var(--felt);
+            background-image: 
+                radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.08) 0%, transparent 75%),
+                radial-gradient(circle at 15% 85%, rgba(0, 0, 0, 0.18) 0%, transparent 60%);
+            font-family: 'Outfit', 'Pretendard', sans-serif;
+            color: var(--ink);
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        /* 메인 컨테이너: 보드게임 라운지 멤버십 여권 (Passport Book) */
+        .passport-book {
+            display: grid;
+            grid-template-columns: minmax(0, 18rem) minmax(0, 24rem);
+            background: var(--tile);
+            border: var(--border-main);
+            border-radius: 12px;
+            box-shadow: var(--shadow-solid);
+            position: relative;
+            max-width: min(94vw, 44rem);
+            width: 100%;
             overflow: hidden;
-            position: relative;
-            color: var(--text);
-            transition: background 0.2s;
+            animation: passportEntrance 0.35s cubic-bezier(0.2, 0.8, 0.25, 1) both;
         }
 
-        /* 배경 블롭 */
-        .blob {
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(70px);
-            opacity: 0.28;
-            pointer-events: none;
-        }
-
-        /* 다크 모드에서 blob 강도 낮춤 */
-        body.dark-mode .blob { opacity: 0.15; filter: blur(90px); }
-
-        .blob-1 {
-            width: 560px;
-            height: 560px;
-            background: var(--accent);
-            top: -160px;
-            left: -160px;
-            animation: blobDrift1 10s ease-in-out infinite alternate;
-        }
-
-        .blob-2 {
-            width: 460px;
-            height: 460px;
-            background: var(--accent2);
-            bottom: -140px;
-            right: -140px;
-            animation: blobDrift2 13s ease-in-out infinite alternate;
-        }
-
-        .blob-3 {
-            width: 300px;
-            height: 300px;
-            background: #43e97b;
-            top: 50%;
-            left: 55%;
-            animation: blobDrift3 8s ease-in-out infinite alternate;
-        }
-
-        .blob-4 {
-            width: 360px;
-            height: 360px;
-            background: #fdcb6e;
-            bottom: -80px;
-            left: -80px;
-            animation: blobDrift1 11s ease-in-out infinite alternate-reverse;
-        }
-
-        .blob-5 {
-            width: 260px;
-            height: 260px;
-            background: #74b9ff;
-            top: -60px;
-            right: 15%;
-            animation: blobDrift2 9s ease-in-out infinite alternate-reverse;
-        }
-
-        @keyframes blobDrift1 {
-            from { transform: translate(0, 0) scale(1); }
-            to   { transform: translate(50px, 35px) scale(1.1); }
-        }
-        @keyframes blobDrift2 {
-            from { transform: translate(0, 0) scale(1); }
-            to   { transform: translate(-45px, -30px) scale(1.08); }
-        }
-        @keyframes blobDrift3 {
-            from { transform: translate(0, 0) scale(1); }
-            to   { transform: translate(30px, -40px) scale(1.12); }
-        }
-
-        /* 카드 */
-        .card {
-            position: relative;
-            z-index: 10;
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 28px;
-            padding: 52px 56px 48px;
-            width: min(480px, 94vw);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            box-shadow: var(--shadow), 0 0 0 1px var(--card-border);
-            animation: cardIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-        }
-
-        /* 테마 토글 버튼 */
-        .theme-toggle-btn {
-            position: absolute;
-            top: 18px;
-            right: 20px;
-            width: 36px;
-            height: 36px;
-            background: var(--arrow-bg);
-            border: 1.5px solid var(--arrow-border);
-            border-radius: 50%;
-            color: var(--text);
-            font-size: 1rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.18s;
-            z-index: 20;
-        }
-
-        .theme-toggle-btn:hover {
-            background: rgba(108, 99, 255, 0.2);
-            border-color: var(--accent);
-            transform: scale(1.1);
-        }
-
-        @keyframes cardIn {
+        @keyframes passportEntrance {
             from {
                 opacity: 0;
-                transform: translateY(36px) scale(0.95);
+                transform: translateY(20px) scale(0.97);
             }
-
             to {
                 opacity: 1;
                 transform: translateY(0) scale(1);
             }
         }
 
-        /* 로고 */
-        .logo-area {
-            text-align: center;
-            margin-bottom: 36px;
+        /* 여권 중앙 접힘선 (Gutter) */
+        .passport-book::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 18rem;
+            width: 8px;
+            background: linear-gradient(90deg, rgba(74, 23, 21, 0.25), transparent 45%, rgba(74, 23, 21, 0.25));
+            z-index: 10;
+            pointer-events: none;
         }
 
-        .logo-title {
-            font-size: 2.4rem;
-            font-weight: 900;
-            letter-spacing: -0.03em;
-            background: linear-gradient(135deg, #a29bfe, #fd79a8, #fdcb6e);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        /* 섹션 라벨 */
-        .section-label {
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 0.09em;
-            text-transform: uppercase;
-            color: var(--sub);
-            margin-bottom: 12px;
-        }
-
-        /* 마스코트 섹션 */
-        .mascot-section {
-            margin-bottom: 28px;
-            text-align: center;
-        }
-
-        .mascot-wrap {
+        /* ── 좌측 페이지: 아바타 포토카드 ── */
+        .passport-left {
+            background: #fbf6ec;
+            padding: 2.2rem 1.6rem;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 16px;
+            justify-content: center;
+            border-right: 2px dashed rgba(74, 23, 21, 0.3);
+            position: relative;
+            box-sizing: border-box;
         }
 
-        .mascot-display {
-            width: 120px;
-            height: 120px;
-            background: var(--mascot-bg);
-            border: 2px solid var(--mascot-border);
-            border-radius: 50%;
+        .photo-card-frame {
+            width: 100%;
+            max-width: 12.5rem;
+            aspect-ratio: 1 / 1;
+            background: #fff;
+            border: 2.5px solid var(--ink);
+            border-radius: 8px;
+            padding: 0.8rem;
+            box-shadow: 0 4px 0 var(--ink);
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 8px;
-            transition: border-color 0.2s, box-shadow 0.2s;
+            position: relative;
+            box-sizing: border-box;
         }
 
-        .mascot-display:hover {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 4px rgba(108, 99, 255, 0.15);
+        /* 마스킹 테이프 디테일 */
+        .photo-card-tape {
+            position: absolute;
+            top: -0.65rem;
+            width: 4rem;
+            height: 1.1rem;
+            background: rgba(233, 196, 106, 0.85);
+            border: 1px solid var(--ink);
+            transform: rotate(-3deg);
+            z-index: 5;
         }
 
-        .mascot-display svg {
+        .mascot-preview-svg {
             width: 100%;
             height: 100%;
+            display: block;
         }
 
-
-
-        /* 닉네임 입력 */
-        .nickname-section {
-            margin-bottom: 28px;
+        .passport-stamp {
+            margin-top: 1.1rem;
+            font-size: 0.72rem;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: var(--ink);
+            border: 2px solid var(--ink);
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: #fff;
+            box-shadow: 0 2px 0 var(--ink);
+            user-select: none;
         }
 
-        .nickname-input-wrap {
+        /* ── 우측 페이지: 등록 폼 ── */
+        .passport-right {
+            background: var(--tile-card);
+            padding: 2.2rem 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
+            gap: 1.5rem;
+        }
+
+        .passport-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--ink);
+            padding-bottom: 0.85rem;
+        }
+
+        .brand-title {
+            font-size: 1.55rem;
+            font-weight: 900;
+            color: var(--ink);
+            letter-spacing: -0.5px;
+            line-height: 1;
+        }
+
+        .passport-code {
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: rgba(74, 23, 21, 0.6);
+            letter-spacing: 0.5px;
+            user-select: none;
+        }
+
+        .form-content {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .input-label {
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .input-wrap {
             position: relative;
+            width: 100%;
         }
 
         .nickname-input {
             width: 100%;
-            padding: 16px 60px 16px 20px;
-            background: var(--input-bg);
-            border: 2px solid var(--input-border);
-            border-radius: 14px;
-            color: var(--input-text);
-            font-size: 1.1rem;
-            font-family: 'Outfit', sans-serif;
-            font-weight: 600;
+            background: #fbf6ec;
+            border: 2px solid var(--ink);
+            border-radius: 6px;
+            padding: 0.85rem 3.4rem 0.85rem 0.95rem;
+            font-family: inherit;
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: var(--ink);
             outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        .nickname-input::placeholder {
-            color: var(--input-placeholder);
-            font-weight: 400;
+            box-shadow: inset 0 2px 0 rgba(74, 23, 21, 0.08);
+            box-sizing: border-box;
+            transition: border-color 0.15s, background-color 0.15s;
         }
 
         .nickname-input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 4px rgba(108, 99, 255, 0.2);
+            border-color: var(--coral);
+            background: #fff;
         }
 
         .nickname-input.error {
-            border-color: var(--accent2);
-            box-shadow: 0 0 0 4px rgba(255, 101, 132, 0.2);
-            animation: shake 0.3s ease;
+            border-color: #c0392b;
+            background: #ffebee;
+            animation: inputShake 0.3s ease;
         }
 
-        @keyframes shake {
-
-            0%,
-            100% {
-                transform: translateX(0);
-            }
-
-            25% {
-                transform: translateX(-7px);
-            }
-
-            75% {
-                transform: translateX(7px);
-            }
+        @keyframes inputShake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
         }
 
-        .char-count {
+        .char-counter {
             position: absolute;
-            right: 16px;
+            right: 0.85rem;
             top: 50%;
             transform: translateY(-50%);
-            font-size: 0.8rem;
-            color: var(--sub);
-            font-weight: 600;
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: rgba(74, 23, 21, 0.45);
             pointer-events: none;
         }
 
-        .char-count.warn {
-            color: var(--accent2);
+        .char-counter.warn {
+            color: var(--coral);
         }
 
-        .input-error-msg {
-            margin-top: 8px;
-            font-size: 0.8rem;
-            color: var(--accent2);
-            min-height: 18px;
-            padding-left: 4px;
+        .form-helper-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-height: 1.1rem;
+            padding: 0 0.1rem;
         }
 
-        /* 시작 버튼 */
-        .start-btn {
-            width: 100%;
-            padding: 18px;
-            background: linear-gradient(135deg, var(--accent), #a855f7);
-            border: none;
-            border-radius: 14px;
-            color: white;
-            font-size: 1.1rem;
+        .helper-text {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: rgba(74, 23, 21, 0.55);
+        }
+
+        .error-text {
+            font-size: 0.72rem;
             font-weight: 800;
-            font-family: 'Outfit', sans-serif;
+            color: #c0392b;
+        }
+
+        /* 게임 라운지 입장 버튼 */
+        .enter-btn {
+            width: 100%;
+            background: var(--coral);
+            color: #fff;
+            border: 2.5px solid var(--ink);
+            border-radius: 6px;
+            padding: 0.95rem 1rem;
+            font-family: inherit;
+            font-size: 1.05rem;
+            font-weight: 900;
             cursor: pointer;
-            transition: all 0.2s;
-            box-shadow: 0 8px 28px rgba(108, 99, 255, 0.4);
-            position: relative;
-            overflow: hidden;
+            box-shadow: 0 4px 0 var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+            user-select: none;
         }
 
-        .start-btn::before {
-            content: '';
-            position: absolute;
+        .enter-btn:hover {
+            background: #ea7a5f;
+        }
+
+        .enter-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 var(--ink);
+        }
+
+        /* ── 반응형 모바일 1열 스택 (640px 이하) ── */
+        @media (max-width: 640px) {
+            .passport-book {
+                grid-template-columns: 1fr;
+            }
+
+            .passport-book::before {
+                display: none;
+            }
+
+            .passport-left {
+                border-right: none;
+                border-bottom: 2px dashed rgba(74, 23, 21, 0.3);
+                padding: 1.8rem 1.4rem;
+            }
+
+            .photo-card-frame {
+                max-width: 9.5rem;
+            }
+
+            .passport-right {
+                padding: 1.8rem 1.4rem;
+            }
+        }
+
+        /* 우측 하단 고정 버전 표기 */
+        .app-version-fixed {
+            position: fixed;
+            bottom: 12px;
+            right: 16px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: rgba(255, 255, 255, 0.65);
+            letter-spacing: 0.5px;
+            user-select: none;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* 모바일 접속 시 PC 웹 전용 안내 오버레이 */
+        .mobile-pc-only-overlay {
+            display: none;
+            position: fixed;
             inset: 0;
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent);
-            opacity: 0;
-            transition: opacity 0.2s;
+            z-index: 999999;
+            background: var(--felt, #2F6B57);
+            padding: clamp(16px, 5vw, 32px);
+            align-items: center;
+            justify-content: center;
         }
 
-        .start-btn:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 14px 36px rgba(108, 99, 255, 0.5);
+        @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+            .mobile-pc-only-overlay {
+                display: flex;
+            }
+            .passport-book {
+                display: none !important;
+            }
         }
 
-        .start-btn:hover::before {
-            opacity: 1;
+        .mobile-pc-only-card {
+            width: min(92vw, 34rem);
+            background: var(--tile-card, #FFFDF6);
+            border: 3px solid var(--ink, #4A1715);
+            border-radius: 14px;
+            box-shadow: 0 8px 0 var(--ink, #4A1715);
+            padding: clamp(20px, 5vw, 28px);
+            text-align: center;
+            color: var(--ink, #4A1715);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
         }
 
-        .start-btn:active {
-            transform: translateY(0);
+        .mobile-pc-only-badge {
+            display: inline-block;
+            align-self: center;
+            background: var(--gold, #E9C46A);
+            border: 2px solid var(--ink, #4A1715);
+            border-radius: 8px;
+            padding: 4px 12px;
+            font-size: clamp(0.78rem, 2.8vw, 0.9rem);
+            font-weight: 800;
+        }
+
+        .mobile-pc-only-title {
+            font-size: clamp(1.2rem, 4.8vw, 1.5rem);
+            font-weight: 900;
+            line-height: 1.3;
+        }
+
+        .mobile-pc-only-desc {
+            font-size: clamp(0.9rem, 3.5vw, 1rem);
+            font-weight: 600;
+            line-height: 1.55;
+            color: #5C2D28;
+        }
+
+        .mobile-pc-only-url {
+            background: var(--tile, #F7F1E1);
+            border: 2px solid var(--ink, #4A1715);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: clamp(0.8rem, 3.2vw, 0.92rem);
+            font-weight: 800;
+            word-break: break-all;
+            user-select: all;
+        }
+
+        .mobile-pc-only-btn {
+            font: inherit;
+            font-size: clamp(0.95rem, 3.6vw, 1.05rem);
+            font-weight: 800;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 3px solid var(--ink, #4A1715);
+            background: var(--coral, #E76F51);
+            color: #FFFDF6;
+            box-shadow: 0 4px 0 var(--ink, #4A1715);
+            cursor: pointer;
+        }
+
+        .mobile-pc-only-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 var(--ink, #4A1715);
         }
     </style>
 </head>
 
 <body>
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
-    <div class="blob blob-4"></div>
-    <div class="blob blob-5"></div>
 
-    <div class="card">
-        <!-- 테마 토글 버튼 -->
-        <button class="theme-toggle-btn" id="index-theme-toggle" title="다크/라이트 모드 전환" onclick="toggleIndexTheme()">
-            <span id="index-theme-icon">🌙</span>
-        </button>
+    <main class="passport-book">
+        <!-- 좌측 페이지: 포토카드 -->
+        <section class="passport-left">
+            <div class="photo-card-frame">
+                <div class="photo-card-tape"></div>
+                <svg id="mascot-svg" class="mascot-preview-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
+                    <style>
+                        #mascot-svg .player-color {
+                            fill: #FC944D;
+                        }
+                        #mascot-svg .player-shadow {
+                            fill: #FC944D;
+                            filter: brightness(0.86);
+                        }
+                    </style>
+                    <!-- body + horns silhouette -->
+                    <g id="base-character">
+                        <path class="player-color"
+                            style="stroke:#4A1715;stroke-width:14;stroke-linejoin:round;stroke-linecap:round;"
+                            d="M 949.0,257.0 L 937.0,249.0 L 916.0,240.0 L 902.0,239.0 L 897.0,241.0 L 892.0,251.0 L 893.0,276.0 L 887.0,295.0 L 869.0,313.0 L 857.0,320.0 L 842.0,325.0 L 833.0,323.0 L 817.0,312.0 L 781.0,294.0 L 739.0,280.0 L 692.0,271.0 L 634.0,268.0 L 573.0,274.0 L 533.0,283.0 L 502.0,293.0 L 453.0,315.0 L 401.0,348.0 L 386.0,346.0 L 370.0,339.0 L 353.0,323.0 L 348.0,312.0 L 348.0,284.0 L 344.0,273.0 L 332.0,272.0 L 326.0,274.0 L 302.0,289.0 L 281.0,310.0 L 269.0,328.0 L 255.0,358.0 L 247.0,389.0 L 246.0,421.0 L 249.0,441.0 L 262.0,472.0 L 273.0,486.0 L 273.0,491.0 L 254.0,526.0 L 243.0,553.0 L 231.0,593.0 L 224.0,632.0 L 222.0,670.0 L 226.0,698.0 L 231.0,713.0 L 247.0,738.0 L 247.0,742.0 L 240.0,747.0 L 214.0,748.0 L 192.0,754.0 L 174.0,764.0 L 158.0,779.0 L 147.0,799.0 L 142.0,823.0 L 147.0,848.0 L 158.0,867.0 L 168.0,878.0 L 187.0,892.0 L 220.0,907.0 L 261.0,915.0 L 310.0,915.0 L 314.0,919.0 L 310.0,952.0 L 310.0,978.0 L 314.0,999.0 L 323.0,1021.0 L 329.0,1030.0 L 349.0,1047.0 L 363.0,1054.0 L 383.0,1060.0 L 407.0,1064.0 L 440.0,1065.0 L 480.0,1059.0 L 516.0,1044.0 L 547.0,1022.0 L 604.0,1024.0 L 724.0,1019.0 L 754.0,1042.0 L 778.0,1054.0 L 822.0,1063.0 L 852.0,1063.0 L 877.0,1059.0 L 895.0,1053.0 L 920.0,1038.0 L 939.0,1017.0 L 953.0,986.0 L 959.0,955.0 L 960.0,900.0 L 969.0,894.0 L 992.0,891.0 L 1034.0,878.0 L 1062.0,865.0 L 1081.0,853.0 L 1097.0,840.0 L 1112.0,822.0 L 1121.0,804.0 L 1125.0,787.0 L 1124.0,769.0 L 1119.0,753.0 L 1107.0,734.0 L 1098.0,726.0 L 1081.0,716.0 L 1067.0,712.0 L 1042.0,710.0 L 1016.0,714.0 L 1009.0,709.0 L 1009.0,704.0 L 1021.0,689.0 L 1030.0,672.0 L 1037.0,649.0 L 1040.0,621.0 L 1038.0,589.0 L 1031.0,557.0 L 1020.0,524.0 L 1002.0,486.0 L 981.0,454.0 L 981.0,450.0 L 999.0,420.0 L 1005.0,399.0 L 1006.0,363.0 L 1002.0,343.0 L 993.0,316.0 L 983.0,296.0 L 970.0,277.0 Z" />
+                    </g>
+                    <!-- shadows -->
+                    <g class="player-shadow">
+                        <path d="M 152.0,837.0 L 162.0,860.0 L 183.0,881.0 L 214.0,897.0 L 262.0,908.0 L 313.0,906.0 L 334.0,860.0 L 335.0,871.0 L 340.0,848.0 L 287.0,874.0 L 244.0,879.0 L 192.0,868.0 Z" />
+                        <path d="M 1115.0,798.0 L 1083.0,829.0 L 1041.0,846.0 L 985.0,851.0 L 946.0,837.0 L 947.0,861.0 L 959.0,888.0 L 1009.0,879.0 L 1060.0,858.0 L 1100.0,826.0 Z" />
+                        <path d="M 980.0,308.0 L 967.0,364.0 L 956.0,378.0 L 947.0,376.0 L 955.0,380.0 L 933.0,398.0 L 924.0,396.0 L 976.0,441.0 L 991.0,413.0 L 997.0,386.0 L 994.0,345.0 Z" />
+                        <path d="M 269.0,344.0 L 256.0,386.0 L 255.0,420.0 L 263.0,453.0 L 277.0,476.0 L 321.0,432.0 L 325.0,434.0 L 323.0,429.0 L 303.0,426.0 L 282.0,403.0 L 270.0,371.0 Z" />
+                        <path d="M 767.0,1041.0 L 727.0,998.0 L 712.0,990.0 L 638.0,1003.0 L 556.0,998.0 L 521.0,1032.0 L 541.0,1015.0 L 698.0,1016.0 L 729.0,1010.0 Z" />
+                    </g>
+                    <!-- eyes -->
+                    <g fill="#3A1412">
+                        <path d="M 774.0,512.0 L 763.0,517.0 L 754.0,531.0 L 748.0,558.0 L 749.0,585.0 L 753.0,602.0 L 762.0,621.0 L 771.0,630.0 L 787.0,634.0 L 797.0,630.0 L 804.0,623.0 L 809.0,613.0 L 813.0,593.0 L 812.0,567.0 L 807.0,546.0 L 797.0,526.0 L 786.0,515.0 Z" />
+                        <path d="M 463.0,540.0 L 456.0,543.0 L 444.0,559.0 L 438.0,579.0 L 436.0,603.0 L 439.0,627.0 L 447.0,647.0 L 458.0,659.0 L 472.0,662.0 L 482.0,658.0 L 489.0,651.0 L 494.0,641.0 L 498.0,624.0 L 499.0,603.0 L 494.0,573.0 L 486.0,554.0 L 474.0,542.0 Z" />
+                    </g>
+                    <!-- mouth -->
+                    <path d="M 634.0,639.0 L 599.0,647.0 L 583.0,656.0 L 566.0,673.0 L 577.0,707.0 L 592.0,731.0 L 615.0,750.0 L 639.0,755.0 L 661.0,746.0 L 677.0,728.0 L 690.0,698.0 L 695.0,661.0 L 672.0,646.0 Z"
+                        fill="#F7B4C1" style="stroke:#4A1715;stroke-width:12;stroke-linejoin:round;" />
+                    <!-- 커스터마이징 슬롯 -->
+                    <g id="customization-layer"></g>
+                </svg>
+            </div>
+            <div class="passport-stamp">MEMBER IDENTIFIER</div>
+        </section>
 
-        <!-- 로고 -->
-        <div class="logo-area" style="position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
-            <div class="logo-title">🎮 PickPlay</div>
-            <span class="app-version-badge" style="font-size: 0.72rem; font-weight: 800; color: #a29bfe; background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); padding: 2px 7px; border-radius: 999px; letter-spacing: 0.5px; vertical-align: middle;">v1.9.0</span>
-        </div>
+        <!-- 우측 페이지: 등록 폼 -->
+        <section class="passport-right">
+            <div>
+                <header class="passport-header">
+                    <h1 class="brand-title">PickPlay</h1>
+                    <span class="passport-code">PASSPORT #PP-2026</span>
+                </header>
 
-        <!-- 마스코트 + 색상 선택 -->
-        <div class="mascot-section">
-            <div class="section-label">내 캐릭터</div>
-            <div class="mascot-wrap">
-                <div class="mascot-display" id="mascot-display">
-                    <svg id="mascot-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
-                        <style>
-                            #mascot-svg .player-color { fill: #FC944D; }
-                            #mascot-svg .player-shadow { fill: #FC944D; filter: brightness(0.86); }
-                        </style>
-                        <!-- body + horns silhouette -->
-                        <g id="base-character">
-                            <path class="player-color" style="stroke:#4A1715;stroke-width:12;stroke-linejoin:round;stroke-linecap:round;"
-                                  d="M 949.0,257.0 L 937.0,249.0 L 916.0,240.0 L 902.0,239.0 L 897.0,241.0 L 892.0,251.0 L 893.0,276.0 L 887.0,295.0 L 869.0,313.0 L 857.0,320.0 L 842.0,325.0 L 833.0,323.0 L 817.0,312.0 L 781.0,294.0 L 739.0,280.0 L 692.0,271.0 L 634.0,268.0 L 573.0,274.0 L 533.0,283.0 L 502.0,293.0 L 453.0,315.0 L 401.0,348.0 L 386.0,346.0 L 370.0,339.0 L 353.0,323.0 L 348.0,312.0 L 348.0,284.0 L 344.0,273.0 L 332.0,272.0 L 326.0,274.0 L 302.0,289.0 L 281.0,310.0 L 269.0,328.0 L 255.0,358.0 L 247.0,389.0 L 246.0,421.0 L 249.0,441.0 L 262.0,472.0 L 273.0,486.0 L 273.0,491.0 L 254.0,526.0 L 243.0,553.0 L 231.0,593.0 L 224.0,632.0 L 222.0,670.0 L 226.0,698.0 L 231.0,713.0 L 247.0,738.0 L 247.0,742.0 L 240.0,747.0 L 214.0,748.0 L 192.0,754.0 L 174.0,764.0 L 158.0,779.0 L 147.0,799.0 L 142.0,823.0 L 147.0,848.0 L 158.0,867.0 L 168.0,878.0 L 187.0,892.0 L 220.0,907.0 L 261.0,915.0 L 310.0,915.0 L 314.0,919.0 L 310.0,952.0 L 310.0,978.0 L 314.0,999.0 L 323.0,1021.0 L 329.0,1030.0 L 349.0,1047.0 L 363.0,1054.0 L 383.0,1060.0 L 407.0,1064.0 L 440.0,1065.0 L 480.0,1059.0 L 516.0,1044.0 L 547.0,1022.0 L 604.0,1024.0 L 724.0,1019.0 L 754.0,1042.0 L 778.0,1054.0 L 822.0,1063.0 L 852.0,1063.0 L 877.0,1059.0 L 895.0,1053.0 L 920.0,1038.0 L 939.0,1017.0 L 953.0,986.0 L 959.0,955.0 L 960.0,900.0 L 969.0,894.0 L 992.0,891.0 L 1034.0,878.0 L 1062.0,865.0 L 1081.0,853.0 L 1097.0,840.0 L 1112.0,822.0 L 1121.0,804.0 L 1125.0,787.0 L 1124.0,769.0 L 1119.0,753.0 L 1107.0,734.0 L 1098.0,726.0 L 1081.0,716.0 L 1067.0,712.0 L 1042.0,710.0 L 1016.0,714.0 L 1009.0,709.0 L 1009.0,704.0 L 1021.0,689.0 L 1030.0,672.0 L 1037.0,649.0 L 1040.0,621.0 L 1038.0,589.0 L 1031.0,557.0 L 1020.0,524.0 L 1002.0,486.0 L 981.0,454.0 L 981.0,450.0 L 999.0,420.0 L 1005.0,399.0 L 1006.0,363.0 L 1002.0,343.0 L 993.0,316.0 L 983.0,296.0 L 970.0,277.0 Z"/>
-                        </g>
-                        <!-- shadows -->
-                        <g class="player-shadow">
-                            <path d="M 152.0,837.0 L 162.0,860.0 L 183.0,881.0 L 214.0,897.0 L 262.0,908.0 L 313.0,906.0 L 334.0,860.0 L 335.0,871.0 L 340.0,848.0 L 287.0,874.0 L 244.0,879.0 L 192.0,868.0 Z"/>
-                            <path d="M 1115.0,798.0 L 1083.0,829.0 L 1041.0,846.0 L 985.0,851.0 L 946.0,837.0 L 947.0,861.0 L 959.0,888.0 L 1009.0,879.0 L 1060.0,858.0 L 1100.0,826.0 Z"/>
-                            <path d="M 980.0,308.0 L 967.0,364.0 L 956.0,378.0 L 947.0,376.0 L 955.0,380.0 L 933.0,398.0 L 924.0,396.0 L 976.0,441.0 L 991.0,413.0 L 997.0,386.0 L 994.0,345.0 Z"/>
-                            <path d="M 269.0,344.0 L 256.0,386.0 L 255.0,420.0 L 263.0,453.0 L 277.0,476.0 L 321.0,432.0 L 325.0,434.0 L 323.0,429.0 L 303.0,426.0 L 282.0,403.0 L 270.0,371.0 Z"/>
-                            <path d="M 767.0,1041.0 L 727.0,998.0 L 712.0,990.0 L 638.0,1003.0 L 556.0,998.0 L 521.0,1032.0 L 541.0,1015.0 L 698.0,1016.0 L 729.0,1010.0 Z"/>
-                        </g>
-                        <!-- eyes -->
-                        <g fill="#3A1412">
-                            <path d="M 774.0,512.0 L 763.0,517.0 L 754.0,531.0 L 748.0,558.0 L 749.0,585.0 L 753.0,602.0 L 762.0,621.0 L 771.0,630.0 L 787.0,634.0 L 797.0,630.0 L 804.0,623.0 L 809.0,613.0 L 813.0,593.0 L 812.0,567.0 L 807.0,546.0 L 797.0,526.0 L 786.0,515.0 Z"/>
-                            <path d="M 463.0,540.0 L 456.0,543.0 L 444.0,559.0 L 438.0,579.0 L 436.0,603.0 L 439.0,627.0 L 447.0,647.0 L 458.0,659.0 L 472.0,662.0 L 482.0,658.0 L 489.0,651.0 L 494.0,641.0 L 498.0,624.0 L 499.0,603.0 L 494.0,573.0 L 486.0,554.0 L 474.0,542.0 Z"/>
-                        </g>
-                        <!-- mouth -->
-                        <path d="M 634.0,639.0 L 599.0,647.0 L 583.0,656.0 L 566.0,673.0 L 577.0,707.0 L 592.0,731.0 L 615.0,750.0 L 639.0,755.0 L 661.0,746.0 L 677.0,728.0 L 690.0,698.0 L 695.0,661.0 L 672.0,646.0 Z"
-                              fill="#F7B4C1" style="stroke:#4A1715;stroke-width:12;stroke-linejoin:round;"/>
-                        <!-- 커스터마이징 슬롯 -->
-                        <g id="customization-layer"></g>
-                    </svg>
+                <div class="form-content" style="margin-top: 1.5rem;">
+                    <label class="input-label" for="nickname-input">
+                        <i class="fas fa-signature"></i>
+                        <span>플레이어 닉네임</span>
+                    </label>
+                    <div class="input-wrap">
+                        <input type="text" id="nickname-input" class="nickname-input" placeholder="닉네임을 입력하세요" maxlength="10"
+                            autocomplete="off" autofocus />
+                        <span class="char-counter" id="char-count">0/10</span>
+                    </div>
+                    <div class="form-helper-row">
+                        <span class="helper-text">한글, 영문, 숫자 (1~10자)</span>
+                        <span class="error-text" id="error-msg"></span>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- 닉네임 입력 -->
-        <div class="nickname-section">
-            <div class="section-label">닉네임 (1~10글자)</div>
-            <div class="nickname-input-wrap">
-                <input type="text" id="nickname-input" class="nickname-input" placeholder="닉네임을 입력하세요" maxlength="10"
-                    autocomplete="off" autofocus />
-                <span class="char-count" id="char-count">0/10</span>
-            </div>
-            <div class="input-error-msg" id="error-msg"></div>
-        </div>
+            <button type="button" class="enter-btn" id="start-btn">
+                <span>게임 라운지 입장하기</span>
+                <i class="fas fa-arrow-right"></i>
+            </button>
+        </section>
+    </main>
 
-        <!-- 시작 버튼 -->
-        <button class="start-btn" id="start-btn">시작하기</button>
-    </div>
+    <!-- 버전 표기 (화면 우측 하단 고정) -->
+    <span class="app-version-fixed">v26.11.30</span>
 
     <script>
-        /* ── 다크/라이트 모드 (game.html과 동일한 localStorage 키 공유) ── */
-        function toggleIndexTheme() {
-            const isDark = document.body.classList.toggle('dark-mode');
-            localStorage.setItem('pickplay-theme', isDark ? 'dark' : 'light');
-            const icon = document.getElementById('index-theme-icon');
-            if (icon) icon.textContent = isDark ? '☀️' : '🌙';
-        }
+        const nicknameInput = document.getElementById('nickname-input');
+        const charCount = document.getElementById('char-count');
+        const errorMsg = document.getElementById('error-msg');
+        const startBtn = document.getElementById('start-btn');
 
-        // 페이지 로드 시 저장된 테마 복원
-        (function applyStoredTheme() {
-            const stored = localStorage.getItem('pickplay-theme');
-            const icon = document.getElementById('index-theme-icon');
-            if (stored === 'dark') {
-                document.body.classList.add('dark-mode');
-                if (icon) icon.textContent = '☀️';
-            } else {
-                // 라이트 모드 기본값
-                if (icon) icon.textContent = '🌙';
+        // 저장된 마스코트 색상 복원 적용
+        (function restoreMascotColor() {
+            const savedColor = localStorage.getItem('pp_color') || '#FC944D';
+            const styleEl = document.querySelector('#mascot-svg style');
+            if (styleEl) {
+                styleEl.textContent = `
+                    #mascot-svg .player-color { fill: ${savedColor}; }
+                    #mascot-svg .player-shadow { fill: ${savedColor}; filter: brightness(0.86); }
+                `;
             }
         })();
 
-        const nicknameInput = document.getElementById('nickname-input');
-        const charCount = document.getElementById('char-count');
-        const errorMsg  = document.getElementById('error-msg');
-        const startBtn  = document.getElementById('start-btn');
+        // 닉네임 정제 및 유효성 검사 (잘고 문자, 제어 문자, 특수태그 차단)
+        function sanitizeNickname(raw) {
+            if (!raw || typeof raw !== 'string') return '';
+            return raw
+                .normalize('NFC')
+                .replace(/\p{M}/gu, '')
+                .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202F\u2060-\u206F\uFEFF]/g, '')
+                .replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9_\-\s]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .substring(0, 10)
+                .trim();
+        }
 
         // 저장된 닉네임 복원
-        const savedNickname = localStorage.getItem('pp_nickname') || '';
+        const savedNickname = sanitizeNickname(localStorage.getItem('pp_nickname') || '');
         if (savedNickname) {
+            localStorage.setItem('pp_nickname', savedNickname);
             nicknameInput.value = savedNickname;
             updateCharCount();
+        } else {
+            localStorage.removeItem('pp_nickname');
         }
 
         // 글자 수 카운터
@@ -493,16 +578,29 @@
         }
 
         nicknameInput.addEventListener('input', () => {
+            const normalized = nicknameInput.value.normalize('NFC').replace(/\p{M}/gu, '');
+            if (nicknameInput.value !== normalized) {
+                nicknameInput.value = normalized;
+            }
             updateCharCount();
             if (errorMsg.textContent) errorMsg.textContent = '';
             nicknameInput.classList.remove('error');
         });
 
-        // 시작
+        // 시작 핸들러
         function handleStart() {
-            const name = nicknameInput.value.trim();
-            if (!name) {
+            const rawName = nicknameInput.value.normalize('NFC').trim();
+            if (!rawName) {
                 showError('닉네임을 입력해 주세요!');
+                return;
+            }
+            if (/\p{M}/u.test(rawName) || /[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9_\-\s]/.test(rawName)) {
+                showError('한글, 영문, 숫자만 사용할 수 있습니다!');
+                return;
+            }
+            const name = sanitizeNickname(rawName);
+            if (!name) {
+                showError('유효한 닉네임을 입력해 주세요!');
                 return;
             }
             if (name.length > 10) {
@@ -514,10 +612,10 @@
                 localStorage.setItem('pp_color', '#FC944D');
             }
 
-            // redirect 파라미터가 있으면 해당 방으로, 없으면 새 방 생성
+            // redirect 파라미터가 유효한 내부 방 경로(/room/영숫자 20자 이내)일 때만 이동, 아니면 새 방 생성
             const params = new URLSearchParams(window.location.search);
             const redirect = params.get('redirect');
-            if (redirect) {
+            if (redirect && /^\/room\/[a-zA-Z0-9_-]{1,20}$/.test(redirect)) {
                 window.location.href = redirect;
             } else {
                 const roomId = 'room-' + Math.random().toString(36).substring(2, 9);
@@ -538,7 +636,38 @@
         });
 
         updateCharCount();
+
+        (function initMobilePcNotice() {
+            const urlBox = document.getElementById('mobile-pc-url-box');
+            const copyBtn = document.getElementById('mobile-pc-copy-btn');
+            if (urlBox) urlBox.textContent = window.location.origin;
+            if (copyBtn) {
+                copyBtn.addEventListener('click', async () => {
+                    const targetUrl = window.location.href;
+                    try {
+                        await navigator.clipboard.writeText(targetUrl);
+                        copyBtn.textContent = '주소가 복사되었습니다';
+                    } catch (_) {
+                        copyBtn.textContent = '위 주소를 길게 눌러 복사해 주세요';
+                    }
+                    setTimeout(() => { copyBtn.textContent = '접속 주소 복사하기'; }, 2200);
+                });
+            }
+        })();
     </script>
+
+    <div class="mobile-pc-only-overlay" role="dialog" aria-modal="true" aria-labelledby="mobile-pc-title">
+        <div class="mobile-pc-only-card">
+            <span class="mobile-pc-only-badge">PC WEB ONLY</span>
+            <h2 id="mobile-pc-title" class="mobile-pc-only-title">PickPlay는 PC 웹 전용입니다</h2>
+            <p class="mobile-pc-only-desc">
+                현재 모바일 화면은 지원하지 않습니다.<br>
+                아래 주소를 복사해 PC 웹 브라우저에서 접속해 주세요.
+            </p>
+            <div id="mobile-pc-url-box" class="mobile-pc-only-url">https://infognu.ansan.ac.kr:3300</div>
+            <button type="button" id="mobile-pc-copy-btn" class="mobile-pc-only-btn">접속 주소 복사하기</button>
+        </div>
+    </div>
 </body>
 
 </html>

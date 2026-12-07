@@ -1,0 +1,1011 @@
+@layer waiting {
+/* ========================================================
+   PickPlay 2단계 빙고 대기실 테마 (Style C: 클래스룸 아날로그 칠판 & 자석 핀)
+   ======================================================== */
+
+/* 2단계 대기실 전용 2단 그리드 매핑: 68rem 정중앙 칠판 & 우측 채팅 (가로폭 확장) */
+body.stage-waiting #main-wrapper,
+body.in-lobby:has(#waiting-stage:not([style*="display: none"])) #main-wrapper {
+    grid-template-columns: minmax(0, 68rem) 23rem;
+    justify-content: center;
+    grid-template-rows: auto 1fr auto;
+    gap: 1.25rem;
+    align-items: stretch;
+    align-content: center;
+    max-width: min(96vw, 112rem);
+    min-height: calc(100vh - 3rem - 2.5rem);
+    height: calc(100vh - 3rem - 2.5rem);
+    margin: 1.25rem auto;
+    padding: 0 1.25rem 1.5rem;
+    box-sizing: border-box;
+}
+
+/* 2단계 중앙 컬럼 요소들 */
+body.stage-waiting #waiting-stage,
+body.in-lobby:has(#waiting-stage:not([style*="display: none"])) #waiting-stage {
+    display: contents !important;
+}
+
+body.stage-waiting #waiting-stage .matrix-header,
+body.in-lobby:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .matrix-header {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 68rem;
+    width: 100%;
+    justify-self: center;
+    margin-bottom: 0;
+    background: var(--tile);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    box-shadow: var(--shadow-tile);
+    padding: 0.6rem 1.2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+body.stage-waiting #waiting-stage .lobby-players-panel,
+body.in-lobby:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .lobby-players-panel {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: 68rem;
+    width: 100%;
+    justify-self: center;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+body.stage-waiting #waiting-stage .controls-panel,
+body.in-lobby:has(#waiting-stage:not([style*="display: none"])) #waiting-stage .controls-panel {
+    grid-column: 1;
+    grid-row: 3;
+    max-width: 68rem;
+    width: 100%;
+    justify-self: center;
+    height: 3.4rem;
+    min-height: 3.4rem;
+    margin-top: 0;
+    padding: 0 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--tile);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    box-shadow: var(--shadow-tile);
+    box-sizing: border-box;
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+body.stage-waiting.lobby-theme-bingo #right-sidebar,
+body.in-lobby.lobby-theme-bingo:has(#waiting-stage:not([style*="display: none"])) #right-sidebar {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: 100%;
+    height: 100%;
+    background: #183327;
+    border: 4px solid #633B1E;
+    border-radius: 8px;
+    box-shadow: 0 4px 0 #3A1F0D;
+    padding: 0.85rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+}
+
+/*7-1. 빙고 전용 2단계 대기방: 100% 완전체 클래스룸 칠판 캔버스 & 자석 스티커========================================================*/
+
+/* 1. 상단 헤더 칠판화 (명시도 압도) */
+body.stage-waiting.lobby-theme-bingo #waiting-stage .matrix-header,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #waiting-stage .matrix-header,
+body.lobby-theme-bingo #waiting-stage .matrix-header {
+    background: #1B382B;
+    border: 3.5px solid #633B1E;
+    border-radius: 6px;
+    box-shadow: 0 4px 0 #3A1F0D;
+    color: #FAF6EE;
+    padding: 0.65rem 1.25rem;
+    overflow: visible;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header #waiting-game-title {
+    color: #FFE885;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    font-size: 1.25rem;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header #waiting-game-title img {
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+    cursor: pointer;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header #waiting-game-title img:hover {
+    transform: scale(1.15) rotate(-8deg);
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
+/* 상단 [오늘의 규칙] 포스트잇 메모지 태그 (스크롤 방지 콤팩트 핏) */
+body.lobby-theme-bingo #waiting-stage .matrix-header,
+body.lobby-theme-bingo #waiting-stage .matrix-header *,
+body.lobby-theme-bingo #waiting-stage .preview-mini-card-top,
+body.lobby-theme-bingo #waiting-stage .preview-grid,
+body.lobby-theme-bingo #waiting-stage .chalk-memo-tag {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overflow: visible;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header::-webkit-scrollbar,
+body.lobby-theme-bingo #waiting-stage .preview-mini-card-top::-webkit-scrollbar,
+body.lobby-theme-bingo #waiting-stage .preview-grid::-webkit-scrollbar,
+body.lobby-theme-bingo #waiting-stage .chalk-memo-tag::-webkit-scrollbar {
+    display: none !important;
+    width: 0;
+    height: 0;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .preview-mini-card-top {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    overflow: visible;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag {
+    position: relative;
+    background: #FFFDF0;
+    border: 2px solid #2C1810;
+    border-radius: 4px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 1px 0 #2C1810;
+    padding: 0.35rem 0.75rem 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    transform: rotate(1deg);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    overflow: visible;
+    max-width: 100%;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag:hover {
+    transform: rotate(1deg) translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), 0 1px 0 #2C1810;
+}
+
+/* 상단 마스킹 테이프 */
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-tape {
+    position: absolute;
+    top: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 44px;
+    height: 12px;
+    background: rgba(255, 238, 170, 0.9);
+    border: 1px dashed rgba(44, 24, 16, 0.45);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-header-title {
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #FFFDF0;
+    background: #2C1810;
+    padding: 2px 5px;
+    border-radius: 3px;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-rules-list {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: #2C1810;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-rule-item strong {
+    color: #2C1810;
+    font-weight: 900;
+}
+
+/* 긴 주제 텍스트 유동적 확장 및 화면 협소 시 안전 말줄임 */
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-rule-item strong.memo-topic-text,
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-rule-item strong[style*="max-width"] {
+    max-width: min(350px, 35vw);
+    display: inline-block;
+    vertical-align: bottom;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #4A1715;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .chalk-memo-tag .memo-dot {
+    color: rgba(44, 24, 16, 0.35);
+    font-weight: 900;
+}
+
+/* 레거시 뱃지 호환 */
+body.lobby-theme-bingo #waiting-stage .matrix-header .preview-badge,
+body.lobby-theme-bingo #waiting-stage .matrix-header .preview-badge * {
+    color: #FAF6EE;
+    background: transparent;
+}
+
+body.lobby-theme-bingo #waiting-stage .matrix-header .preview-badge strong {
+    color: #FFE885;
+}
+
+/* 2. 중앙 파티원 칠판 캔버스 */
+body.stage-waiting.lobby-theme-bingo #waiting-stage .lobby-players-panel,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #waiting-stage .lobby-players-panel,
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel {
+    background: #1B382B;
+    border: 4px solid #633B1E;
+    border-radius: 6px;
+    box-shadow: 0 6px 0 #3A1F0D, inset 0 0 35px rgba(0, 0, 0, 0.5);
+    color: #FAF6EE;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(0.75rem, 1.2vh, 1.1rem) clamp(0.85rem, 1.2vw, 1.25rem);
+    min-height: 0;
+    height: 100%;
+}
+
+/* 대기실 파티원 헤더와 슬롯 사이 칠판 분필 가루 점선 구분선 */
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel>div:first-child {
+    border-bottom: 2px dashed rgba(250, 246, 238, 0.35);
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.8rem;
+    flex-shrink: 0;
+}
+
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel .panel-header-title,
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel .panel-header-title span,
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel span:first-child {
+    color: #FFE885;
+    font-weight: 900;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    border-bottom: none;
+    padding-bottom: 0;
+    font-size: 1.15rem;
+}
+
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel .player-count {
+    background: #FFFDF0;
+    border: 2px solid #2C1810;
+    border-radius: 4px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4), 0 1px 0 #2C1810;
+    color: #2C1810;
+    font-weight: 900;
+    font-size: 0.82rem;
+    padding: 0.38rem 0.75rem 0.2rem;
+    /* 상단 패딩을 주어 핀이 글자를 가리지 않음 */
+    position: relative;
+    overflow: visible;
+    transform: rotate(-1.5deg);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel .player-count:hover {
+    transform: rotate(0deg) translateY(-2px);
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.5), 0 1px 0 #2C1810;
+}
+
+/* 상단 중앙 미니 빨간색 원형 자석 핀 */
+body.lobby-theme-bingo #waiting-stage .lobby-players-panel .player-count::before {
+    content: '';
+    position: absolute;
+    top: -9px;
+    /* 핀을 배지 모서리 바깥쪽으로 올려 텍스트 가림 방지 */
+    left: 50%;
+    transform: translateX(-50%);
+    width: 14px;
+    height: 14px;
+    background: radial-gradient(circle at 35% 35%, #FF8A80 0%, #D32F2F 65%, #8B0000 100%);
+    border: 1.5px solid #2C1810;
+    border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+    z-index: 5;
+}
+
+/* ========================================================
+   방향 2: 칠판 아날로그 자석 찰칵 물리 연출 (Chalkboard Magnet Slam)
+   사진 카드 안착 + 상단 3D 자석 핀 공중에서 철컥! 슬램 (0.85s)
+   퇴장 시 핀 먼저 톡 뽑히고 사진 카드가 순수 중력 가속도로 툭 낙하 (0.65s + 0.14s 딜레이)
+   ======================================================== */
+@keyframes magnetCardLand {
+    0% {
+        opacity: 0;
+        transform: translateY(-35px) scale(1.1) rotate(calc(var(--slot-tilt, 0deg) + 4deg));
+    }
+
+    32% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(calc(var(--slot-tilt, 0deg) - 1deg));
+    }
+
+    48% {
+        transform: translateY(3px) scale(0.98) rotate(calc(var(--slot-tilt, 0deg) + 0.8deg));
+    }
+
+    64% {
+        transform: translateY(0) scale(1) rotate(calc(var(--slot-tilt, 0deg) - 2.2deg));
+    }
+
+    80% {
+        transform: translateY(0) scale(1) rotate(calc(var(--slot-tilt, 0deg) + 1deg));
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(var(--slot-tilt, 0deg));
+    }
+}
+
+@keyframes pinSlamIn {
+
+    0%,
+    30% {
+        opacity: 0;
+        transform: translateY(-50px) scale(2.0);
+    }
+
+    48% {
+        opacity: 1;
+        transform: translateY(3px) scale(0.9);
+    }
+
+    64% {
+        transform: translateY(-2px) scale(1.08);
+    }
+
+    80% {
+        transform: translateY(0.5px) scale(0.98);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* 순수 중력 등가속도 자유낙하 (transform은 단일 구간 보간, 85%까지 자연스러운 투명도 유지) */
+@keyframes cardDropOut {
+    0% {
+        opacity: 1;
+        transform: translateY(0) rotate(var(--slot-tilt, 0deg));
+    }
+
+    50% {
+        opacity: 0.7;
+    }
+
+    85% {
+        opacity: 0.05;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(220px) rotate(calc(var(--slot-tilt, 0deg) + 8deg));
+    }
+}
+
+/* 핀 뽑힘: 0.26s 동안 단일 곡선으로 쏙! 뽑혀 올라가며 시원하게 소멸 */
+@keyframes pinPullOut {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    60% {
+        opacity: 0.85;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-45px) scale(1.35);
+    }
+}
+
+/* 3. 플레이어 슬롯: 아날로그 칠판 폴라로이드 사진 & 강력 원형 자석 핀 */
+body.stage-waiting.lobby-theme-bingo #waiting-stage .player-matrix,
+body.lobby-theme-bingo #waiting-stage .player-matrix {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0.75rem;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin-top: 0.25rem;
+    align-items: stretch;
+}
+
+body.stage-waiting.lobby-theme-bingo #waiting-stage .player-slot,
+body.lobby-theme-bingo #waiting-stage .player-slot {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+    justify-self: stretch;
+    box-sizing: border-box;
+}
+
+body.stage-waiting.lobby-theme-bingo #waiting-stage .player-slot:not(.empty),
+body.lobby-theme-bingo #waiting-stage .player-slot:not(.empty) {
+    background: #FFFDF8;
+    border: 2.5px solid #2C1810;
+    border-radius: 8px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55), 0 2px 0 #2C1810;
+    color: var(--ink);
+    position: relative;
+    overflow: visible;
+    padding-top: 1.4rem;
+    transform: rotate(var(--slot-tilt, 0deg));
+    transform-origin: 50% 12px;
+    will-change: transform, opacity;
+}
+
+body.stage-waiting.lobby-theme-bingo #waiting-stage .player-slot:not(.empty):not(.magnet-slam-in):not(.magnet-peel-out),
+body.lobby-theme-bingo #waiting-stage .player-slot:not(.empty):not(.magnet-slam-in):not(.magnet-peel-out) {
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 상단 중앙 강력 네오디뮴 원형 자석 핀 (오직 빙고 대기방에서만 발동) */
+body.lobby-theme-bingo #waiting-stage .player-slot:not(.empty)::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    margin-left: -14px;
+    width: 28px;
+    height: 28px;
+    opacity: 1;
+    background: radial-gradient(circle at 30% 28%, #FF7675 0%, #E74C3C 45%, #961B1C 100%);
+    border: 2.5px solid #2C1810;
+    border-radius: 50%;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.75), inset 0 2px 3px rgba(255, 255, 255, 0.7);
+    z-index: 30;
+    transform-origin: center center;
+    will-change: transform, opacity;
+}
+
+/* 방장/본인 슬롯은 황금빛 원형 자석 핀 (빙고 전용) */
+body.lobby-theme-bingo #waiting-stage .player-slot.is-me:not(.empty)::before {
+    background: radial-gradient(circle at 30% 28%, #FFF275 0%, #F1C40F 45%, #B7791F 100%);
+}
+
+/* 새로 입장하거나 대기방 진입 시 자석 슬램 실행! (0.85s 동안 호버 간섭 차단) */
+.player-slot.magnet-slam-in {
+    animation: magnetCardLand 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transition: none;
+    will-change: transform, opacity;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.player-slot.magnet-slam-in::before {
+    animation: pinSlamIn 0.85s cubic-bezier(0.18, 1.25, 0.35, 1) both;
+}
+
+/* 퇴장 시 핀 쏙 뽑히고 사진 낙하 실행! (0.26s 핀 단일 곡선 소멸 + 0.22s 딜레이 후 0.55s 순수 중력 자유낙하) */
+.player-slot.magnet-peel-out {
+    animation: cardDropOut 0.55s ease-in 0.22s forwards;
+    transition: none;
+    pointer-events: none;
+    will-change: transform, opacity;
+    z-index: 25;
+}
+
+.player-slot.magnet-peel-out::before {
+    animation: pinPullOut 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+    pointer-events: none;
+}
+
+/* 빈 슬롯 부드러운 페이드인 연출 (카드가 완전히 소멸된 후 스르륵 등장) - 1단계 & 2단계 전면 지원 */
+@keyframes emptySlotFadeIn {
+    0% {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.player-slot.empty.empty-fade-in,
+#selection-stage .player-slot.empty.empty-fade-in,
+#waiting-stage .player-slot.empty.empty-fade-in {
+    animation: emptySlotFadeIn 0.45s ease-out forwards;
+}
+
+/* 플레이어 카드 내부: 폴라로이드 사진 하단 연필 손글씨 이름표 */
+body.lobby-theme-bingo #waiting-stage .player-slot:not(.empty) .avatar-wrap {
+    border-bottom: none;
+}
+
+body.lobby-theme-bingo #waiting-stage .player-slot:not(.empty) .player-name {
+    background: rgba(74, 23, 21, 0.07);
+    border: 1px dashed rgba(74, 23, 21, 0.35);
+    border-radius: 4px;
+    margin: 4px 8px;
+    padding: 3px 6px;
+    font-weight: 800;
+    color: #2C1810;
+}
+
+/* 빈 슬롯: 아날로그 분필 점선 영역 */
+body.stage-waiting.lobby-theme-bingo #waiting-stage .player-slot.empty,
+body.lobby-theme-bingo #waiting-stage .player-slot.empty {
+    border: 2px dashed rgba(250, 246, 238, 0.45);
+    background: rgba(0, 0, 0, 0.16);
+    box-shadow: none;
+}
+
+body.lobby-theme-bingo #waiting-stage .player-slot.empty::before {
+    content: '지각';
+    color: #FAF6EE;
+    opacity: 0.75;
+    font-weight: 800;
+    font-size: 0.95rem;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* 4. 하단 컨트롤 바 칠판화 */
+body.stage-waiting.lobby-theme-bingo #waiting-stage .controls-panel,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #waiting-stage .controls-panel,
+body.lobby-theme-bingo #waiting-stage .controls-panel {
+    background: #1B382B;
+    border: 3.5px solid #633B1E;
+    border-radius: 6px;
+    box-shadow: 0 4px 0 #3A1F0D;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 1rem;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .room-id-tag,
+body.stage-waiting #waiting-stage .controls-panel .room-id-tag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #FFE885;
+    font-size: 0.88rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1.5px dashed rgba(250, 246, 238, 0.3);
+    border-radius: 6px;
+    padding: 0.35rem 0.85rem;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* 4. 하단 컨트롤 바 버튼: 칠판 받침대 위 두툼한 원목 & 펠트 지우개 블록 토큰 */
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-settings,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-custom,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-return {
+    border: 2.5px solid #2C1810;
+    border-radius: 8px;
+    font-weight: 900;
+    padding: 0.5rem 1.3rem;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-settings:hover,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start:hover,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-custom:hover,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-return:hover {
+    transform: translateY(-2px);
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-settings:active,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start:active,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-custom:active,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-return:active {
+    transform: translateY(2px);
+}
+
+/* [내 캐릭터 꾸미기]: 슬롯 카드 우상단 뱃지로 단일화되어 하단 컨트롤 바 버튼 완전 숨김 */
+body #waiting-stage .controls-panel .btn-custom,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-custom {
+    display: none !important;
+}
+
+/* [게임 설정]: 허니 옐로우 원목 블록 */
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-settings {
+    background: #FFE885;
+    box-shadow: 0 4px 0 #B89B24, 0 4px 10px rgba(0, 0, 0, 0.35);
+    color: #2C1810;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-settings:hover {
+    box-shadow: 0 6px 0 #B89B24, 0 6px 14px rgba(0, 0, 0, 0.45);
+    background: #FFF275;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-settings:active {
+    box-shadow: 0 1px 0 #B89B24;
+}
+
+/* [게임 시작]: 에메랄드 분필 펠트 블록 */
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start {
+    background: #27AE60;
+    box-shadow: 0 4px 0 #186A3B, 0 4px 10px rgba(0, 0, 0, 0.35);
+    color: #FFFFFF;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start:hover {
+    box-shadow: 0 6px 0 #186A3B, 0 6px 14px rgba(0, 0, 0, 0.45);
+    background: #2ECC71;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start:active {
+    box-shadow: 0 1px 0 #186A3B;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start.is-disabled,
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start:disabled {
+    background: #3B5346;
+    border-color: #24352D;
+    color: #92A69C;
+    box-shadow: 0 2px 0 #18241E;
+    cursor: not-allowed;
+    opacity: 0.65;
+    transform: none;
+    text-shadow: none;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-start.is-disabled:hover {
+    transform: none;
+    box-shadow: 0 2px 0 #18241E;
+    background: #3B5346;
+}
+
+/* [대기실로]: 분필가루 묻은 화이트 크림 블록 */
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-return {
+    background: #FFFDF0;
+    box-shadow: 0 4px 0 #C4BBA8, 0 4px 10px rgba(0, 0, 0, 0.35);
+    color: #2C1810;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-return:hover {
+    box-shadow: 0 6px 0 #C4BBA8, 0 6px 14px rgba(0, 0, 0, 0.45);
+    background: #FFFFFF;
+}
+
+body.lobby-theme-bingo #waiting-stage .controls-panel .btn-return:active {
+    box-shadow: 0 1px 0 #C4BBA8;
+}
+
+/* 5. 우측 실시간 채팅창: #right-sidebar 내부 투명 콘텐츠 영역 */
+body.stage-waiting.lobby-theme-bingo #chat-section,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-section,
+body.lobby-theme-bingo.stage-waiting #chat-section {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    color: #FAF6EE;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-section .chat-header,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-section .chat-header,
+body.lobby-theme-bingo.stage-waiting #chat-header,
+body.lobby-theme-bingo.stage-waiting .chat-header {
+    border-bottom: 2px dashed rgba(250, 246, 238, 0.3);
+    padding: 0.6rem 0.8rem;
+    flex-shrink: 0;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-section .chat-title,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-section .chat-title,
+body.lobby-theme-bingo.stage-waiting .chat-title {
+    color: #FFE885;
+    font-weight: 900;
+    font-size: 0.95rem;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    letter-spacing: -0.3px;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history,
+body.lobby-theme-bingo.stage-waiting #chat-history {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: #FAF6EE;
+    flex: 1;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(250, 246, 238, 0.25) transparent;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history::-webkit-scrollbar,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history::-webkit-scrollbar,
+body.lobby-theme-bingo.stage-waiting #chat-history::-webkit-scrollbar {
+    width: 6px;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history::-webkit-scrollbar-track,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history::-webkit-scrollbar-track,
+body.lobby-theme-bingo.stage-waiting #chat-history::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history::-webkit-scrollbar-thumb,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history::-webkit-scrollbar-thumb,
+body.lobby-theme-bingo.stage-waiting #chat-history::-webkit-scrollbar-thumb {
+    background: rgba(250, 246, 238, 0.25);
+    border-radius: 3px;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history::-webkit-scrollbar-thumb:hover,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history::-webkit-scrollbar-thumb:hover,
+body.lobby-theme-bingo.stage-waiting #chat-history::-webkit-scrollbar-thumb:hover {
+    background: rgba(250, 246, 238, 0.45);
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history .chat-name,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history .chat-name,
+body.lobby-theme-bingo.stage-waiting #chat-history .chat-name {
+    color: #FFE885;
+    font-weight: 800;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history .chat-text,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history .chat-text,
+body.lobby-theme-bingo.stage-waiting #chat-history .chat-text {
+    color: #FAF6EE;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history .chat-time,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history .chat-time,
+body.lobby-theme-bingo.stage-waiting #chat-history .chat-time {
+    color: rgba(250, 246, 238, 0.5);
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-history .system-msg,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-history .system-msg,
+body.lobby-theme-bingo.stage-waiting #chat-history .system-msg {
+    background: rgba(255, 232, 133, 0.15);
+    border: 1.5px dashed #FFE885;
+    border-radius: 6px;
+    color: #FFE885;
+    font-weight: 700;
+    box-shadow: none;
+}
+
+/* 칠판 분필 받침대(Chalk Tray) 입력창 - 3개 방 동일 규격 분리형 입력 폼 */
+body.stage-waiting.lobby-theme-bingo #chat-form,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-form,
+body.lobby-theme-bingo.stage-waiting #chat-form {
+    display: flex;
+    gap: 0.45rem;
+    align-items: stretch;
+    margin-top: 0.6rem;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    height: 2.65rem;
+    box-sizing: border-box;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-input,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-input,
+body.lobby-theme-bingo.stage-waiting #chat-input {
+    background: rgba(0, 0, 0, 0.28);
+    border: 2px solid rgba(250, 246, 238, 0.25);
+    color: #FAF6EE;
+    border-radius: 8px;
+    flex: 1;
+    padding: 0 0.85rem;
+    outline: none;
+    resize: none;
+    height: 100%;
+    line-height: calc(2.65rem - 4px);
+    font-size: 0.88rem;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+body.stage-waiting.lobby-theme-bingo #chat-input::placeholder,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo #chat-input::placeholder,
+body.lobby-theme-bingo.stage-waiting #chat-input::placeholder {
+    color: rgba(250, 246, 238, 0.45);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: calc(2.65rem - 4px);
+}
+
+body.stage-waiting.lobby-theme-bingo .chat-send-btn,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo .chat-send-btn,
+body.lobby-theme-bingo.stage-waiting .chat-send-btn {
+    background: #F3DC9B;
+    border: 2px solid #2C1810;
+    color: #2C1810;
+    font-weight: 900;
+    font-size: 0.85rem;
+    letter-spacing: -0.3px;
+    box-shadow: 0 3px 0 #2C1810;
+    border-radius: 8px;
+    padding: 0 0.95rem;
+    width: auto;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.1s ease;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+body.stage-waiting.lobby-theme-bingo .chat-send-btn:hover,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo .chat-send-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 #2C1810;
+    background: #FAECBC;
+}
+
+body.stage-waiting.lobby-theme-bingo .chat-send-btn:active,
+body:has(#waiting-stage:not([style*="display: none"])).lobby-theme-bingo .chat-send-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #2C1810;
+}
+
+.matrix-header {
+    background: var(--tile);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    box-shadow: var(--shadow-tile);
+    padding: 0.6rem 1.2rem;
+    margin-bottom: 0;
+}
+
+#waiting-game-title {
+    color: var(--ink);
+    font-weight: 900;
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+}
+
+#waiting-game-title img {
+    width: 3.2rem;
+    height: 3.2rem;
+    object-fit: contain;
+    vertical-align: middle;
+    margin-right: 0.25rem;
+    filter: drop-shadow(0 2px 0 var(--ink));
+    flex-shrink: 0;
+}
+
+.preview-mini-card-top {
+    background: var(--tile-card);
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    padding: 0.25rem 0.65rem;
+    box-shadow: 0 1px 0 var(--ink);
+}
+
+.preview-grid {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.preview-badge,
+.integrated-preview-badge {
+    background: var(--tile);
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 0.15rem 0.45rem;
+}
+
+.btn-action,
+.btn-start,
+.btn-settings,
+.btn-return,
+.btn-custom {
+    background: var(--tile);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--ink);
+    color: var(--ink);
+    font-weight: 900;
+    font-size: 0.82rem;
+    padding: 0.4rem 0.95rem;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.btn-action:hover,
+.btn-start:hover,
+.btn-settings:hover,
+.btn-return:hover,
+.btn-custom:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn-start {
+    background: #4ADE80;
+    color: var(--ink);
+}
+
+.btn-settings {
+    background: #FFD23F;
+    color: var(--ink);
+}
+
+.btn-return {
+    background: var(--tile);
+    color: var(--ink);
+}
+
+/* 빙고 칠판 테마 방 코드 & 복사 버튼 */
+body.lobby-theme-bingo #waiting-stage .waiting-room-code-wrap {
+    background: #183327;
+    border: 2px solid rgba(250, 246, 238, 0.55);
+    border-radius: 6px;
+    box-shadow: 0 2px 0 #2C1810;
+}
+
+body.lobby-theme-bingo #waiting-stage .waiting-code-label {
+    color: rgba(250, 246, 238, 0.78);
+}
+
+body.lobby-theme-bingo #waiting-stage .waiting-code-val {
+    color: #FFE885;
+}
+
+body.lobby-theme-bingo #waiting-stage .waiting-code-copy-btn {
+    background: #FFE885;
+    color: #2C1810;
+    border: 1.5px solid #2C1810;
+    box-shadow: 0 1.5px 0 #2C1810;
+}
+
+}

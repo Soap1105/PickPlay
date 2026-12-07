@@ -1,0 +1,203 @@
+@layer lobby {
+/* PickPlay - 캐릭터 커스터마이징 쇼룸 및 토글 스타일 */
+/* 상단 커스텀 토글 버튼 */
+.lobby-custom-toggle-btn {
+    transition: all 0.2s ease;
+}
+.lobby-custom-toggle-btn:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+.lobby-custom-toggle-btn:active {
+    transform: translateY(0);
+}
+
+/* 대기실 캐릭터 커스텀 쇼룸 */
+.lobby-custom-showroom {
+    width: 100%;
+    animation: showroomFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes showroomFadeIn {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+/* 구형 쇼룸 모달 스타일은 modals.css(#custom-showroom-modal)로 통합됨 */
+
+.custom-avatar-stage {
+    width: 180px;
+    height: 180px;
+    border-radius: 20px;
+    background: radial-gradient(circle, rgba(108, 92, 231, 0.22) 0%, rgba(108, 92, 231, 0.03) 70%);
+    border: 2px dashed rgba(162, 155, 254, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.btn-showroom-done {
+    width: 100%;
+    padding: 11px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+    color: white;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(108, 92, 231, 0.3);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-showroom-done:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(108, 92, 231, 0.45);
+}
+
+.showroom-right-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.showroom-tab-bar {
+    display: flex;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.28);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.showroom-tab-btn {
+    flex: 1;
+    padding: 6px 16px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-dim, rgba(255, 255, 255, 0.6));
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+}
+
+.showroom-tab-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.showroom-tab-btn.active {
+    color: #fff;
+    background: rgba(108, 92, 231, 0.6);
+    box-shadow: 0 2px 8px rgba(108, 92, 231, 0.4);
+}
+
+.showroom-section-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-main, #fff);
+    margin-bottom: 8px;
+}
+
+.showroom-hint-text {
+    font-size: 0.74rem;
+    color: var(--text-sub, rgba(255, 255, 255, 0.5));
+    line-height: 1.4;
+    margin-top: 8px;
+}
+
+.showroom-costume-scroll-area {
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.showroom-costume-scroll-area::-webkit-scrollbar {
+    width: 5px;
+}
+.showroom-costume-scroll-area::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+}
+
+.costume-item-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.costume-item-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 8px 4px 6px 4px;
+    cursor: pointer;
+    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    min-height: 74px;
+    box-sizing: border-box;
+}
+
+.costume-item-card:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(162, 155, 254, 0.5);
+}
+
+.costume-item-card.selected {
+    border-color: #a29bfe;
+    background: rgba(108, 92, 231, 0.22);
+    box-shadow: 0 0 12px rgba(162, 155, 254, 0.45);
+}
+
+.costume-item-icon-box {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.costume-item-name {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-main, #fff);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 80px;
+}
+
+/* ======================================================================
+   화이트 모드 [내 캐릭터 꾸미기] 버튼 고대비 가독성 최적화
+   ====================================================================== */
+body #lobby-custom-toggle-btn {
+    background: #6c5ce7;
+    color: #ffffff;
+    border: 1px solid #5b4bc4;
+    box-shadow: 0 2px 8px rgba(108, 92, 231, 0.25);
+}
+
+body #waiting-custom-toggle-btn {
+    background: #6c5ce7;
+    color: #ffffff;
+    border: 1px solid #5b4bc4;
+    box-shadow: 0 2px 10px rgba(108, 92, 231, 0.25);
+}
+
+body #waiting-custom-toggle-btn:hover,
+body #lobby-custom-toggle-btn:hover {
+    background: #5b4bc4;
+}
+}
